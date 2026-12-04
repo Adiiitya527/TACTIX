@@ -33,3 +33,13 @@ Format: ID · date · decision · why · status. New decisions are appended; sup
 **D-015 · 2026-12-04 · Determinism is guaranteed per JS runtime only.** `Math.sin/cos/exp` are not specified bit-exact across engines, so snapshot hashes are compared within one runtime (Node in tests). Cross-runtime reproducibility (A/B, URL sharing) must not depend on bit-identical floats. *Accepted (flagged for M4+).*
 
 **D-016 · 2026-12-04 · leva is installed but unused until it is needed (M3), and will only be loaded behind `import.meta.env.DEV`.** *Accepted.*
+
+**D-017 · 2026-12-04 · Extension of D-013: default roles for wide forwards and remaining midfield pairs.** 4-3-3, 4-2-3-1 and 3-4-3 wide forwards → Inverted winger. 4-1-4-1 wide midfielders → Traditional winger. 4-4-2 and 3-4-3 central pairs → Pivot + Box-to-box. Single strikers → Advanced forward (False nine is opt-in). *Accepted (chosen during M1; change freely, it is only a default).*
+
+**D-018 · 2026-12-04 · Tests run through `scripts/vitest.mjs`, not bare `vitest`.** On Windows a lowercase drive letter in the cwd (common in VS Code terminals) makes Node load Vitest twice, and every suite fails with "Cannot read properties of undefined (reading 'config')". The wrapper re-launches Vitest from the canonical uppercase path. Neither `root` nor `--root` fixes it, because the CLI module itself is resolved through the lowercase path. *Accepted.*
+
+**D-019 · 2026-12-04 · oxlint `react/immutability` is off for `src/render/**`.** R3F code mutates three.js objects (cameras, instance matrices) inside `useFrame`; invariant 4 requires exactly that. The rule stays on elsewhere. *Accepted.*
+
+**D-020 · 2026-12-04 · Engine purity is enforced by lint.** An oxlint `no-restricted-imports` override on `src/engine/**` rejects react, three, @react-three/*, zustand and leva imports (verified with a probe file). *Accepted.*
+
+**D-021 · 2026-12-04 · Camera transition is a dolly zoom on one perspective camera.** Edit → tactical: swap to the perspective camera at a near-orthographic pose (FOV 6°, matched framing), then animate tilt, FOV and distance. Tactical → edit: animate back, and swap to the orthographic camera at the end. Near/far planes scale with distance to avoid z-fighting at ~700 m. Tactical framing widens on narrow viewports. *Accepted.*
