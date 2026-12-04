@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  },
+  "overrides": [
+    {
+      "files": ["src/engine/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "group": ["react", "react-dom", "react/*", "react-dom/*"], "message": "src/engine must stay pure TS (CLAUDE.md invariant 1)." },
+              { "group": ["three", "three/*", "@react-three/*", "three-stdlib"], "message": "src/engine must stay pure TS (CLAUDE.md invariant 1)." },
+              { "group": ["zustand", "zustand/*", "leva"], "message": "src/engine must stay pure TS (CLAUDE.md invariant 1)." }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

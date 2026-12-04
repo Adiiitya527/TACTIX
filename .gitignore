@@ -35,3 +35,13 @@ desktop.ini
 
 # Vercel
 .vercel
+
+# merged from create-vite template
+logs
+yarn-error.log*
+lerna-debug.log*
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
