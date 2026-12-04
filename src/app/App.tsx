@@ -5,6 +5,7 @@ import { InspectorPanel } from '../ui/inspector/InspectorPanel'
 import { SavedTacticsPanel } from '../ui/panels/SavedTacticsPanel'
 import { TeamPanel } from '../ui/panels/TeamPanel'
 import { PlaybackBar } from '../ui/timeline/PlaybackBar'
+import { SimStatus } from '../ui/timeline/SimStatus'
 import { useGlobalHotkeys } from '../ui/useGlobalHotkeys'
 
 /** Layout shell: left panel | pitch (+ bottom bar) | right inspector. */
@@ -13,7 +14,9 @@ export function App() {
   const cameraMode = useUiStore((s) => s.cameraMode)
   const playbackMode = usePlaybackStore((s) => s.mode)
   const hint =
-    playbackMode === 'scrub'
+    playbackMode === 'simulate'
+      ? 'Simulate · the engine plays the ball. Space pauses.'
+      : playbackMode === 'scrub'
       ? 'Scrub · drag the ball; choose who has it below. Both teams reposition from the rules.'
       : cameraMode === 'edit'
         ? 'Edit view · click to select, drag to move a base slot'
@@ -38,6 +41,7 @@ export function App() {
         <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-line/70 bg-canvas/70 px-2.5 py-1.5 text-[11px] text-muted backdrop-blur-sm">
           {hint}
         </div>
+        <SimStatus />
       </main>
 
       <div className="row-span-2">
