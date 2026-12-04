@@ -1,13 +1,48 @@
 # TACTIX — Progress
 
-_Last updated: 2026-12-04 (M4)_
+_Last updated: 2026-12-04 (M5)_
 
 ## Current status
-**Milestone 4 complete** (pending Aditya's visual sign-off; commits are made by Aditya). Simulate mode plays on its own: the carrier scores his passing options (interception race → p, xT, lines broken, risk), picks one with the seeded RNG, and the ball really travels; it can be received, intercepted, run loose or go out of play. Play/pause/step/speed/seed controls and a passing-lanes overlay are in.
+**Milestone 5 complete** (pending Aditya's visual sign-off; commits are made by Aditya). Teams now press:
+- Back passes, passes to full-backs, carriers facing their own goal and balls near the touchline trigger a press. Pressers are assigned with the Hungarian algorithm: one on the ball (goal-side, screening the best pass) and others in the passing lanes. The defensive line steps up.
+- Defenders in contact make seeded challenges, so tackles happen.
+- Turnovers open a counter-press for the losers and a counter-attack for the winners.
+- A pressing-arrows overlay and a press line in the status pill show it.
 
-**Next: Milestone 5 — Pressing & transitions** (see ROADMAP.md). Not started; awaiting approval.
+**Next: Milestone 6** (see ROADMAP.md). Not started; awaiting approval.
 
 ## Milestone log
+
+### M5 — Pressing & transitions ✅ (2026-12-04)
+- Engine:
+  - `behaviour/hungarian.ts`: Hungarian assignment with potentials and deterministic ties.
+  - `behaviour/pressing.ts`: triggers (D-045), press window, presser count from pressing intensity (D-044), Hungarian assignment of the ball presser + lane blockers with stability and centre-back costs (D-047), cover-shadow target points, contact and seeded challenges with beaten players (D-043).
+  - `behaviour/transitions.ts`: turnover windows, counter-attack directness and runs beyond the line (D-046).
+  - `positioning/pipeline.ts`: phase override (press / transition) and a labelled line step-up while pressing.
+  - `sim/step.ts`: wires it all in. The snapshot gains `press`, `pressAssignments`, `contact`, `beaten` and `turnover`. New events: `tackled` and `evaded`.
+  - Pressure: the carrier decides sooner but keeps his patience (D-048).
+  - Interception race: body block / duel distance and momentum (D-049).
+- Render/UI:
+  - "Pressing" overlay: red arrow for the ball presser, amber for lane blockers, from each presser to his assigned point.
+  - The status pill shows the running press (e.g. "Away pressing: back pass · 3 pressers") and challenge events.
+- Tuning, 5 seeds × 2 min, 4-3-3 vs 4-4-2, defaults:
+  - ≈ 69 % of passes completed (168 / 242), mean chosen p ≈ 0.79.
+  - 55 interceptions in 10 simulated minutes (≈ 2.75 per team per minute).
+  - 18 challenges: 7 tackles won, 11 evaded.
+  - Home possession 38–63 % by seed (M4 had one seed at 99 %).
+  - A press (triggered or counter) is running on ≈ 74 % of ticks.
+- Tests: 335 passing (62 new):
+  - Hungarian (incl. brute force on 60 random matrices).
+  - Triggers, press state, presser count, target points, assignment (optimality, CB penalty, beaten, stability), challenges (deterministic, ≈ 45 % success).
+  - Transitions.
+  - Race body-block and momentum.
+  - Reference situation 5 scenario.
+  - Simulate guards: tackles and evasions occur, situational triggers fire, possession shared, turnover windows, assignments only for the defending team.
+  - Event and press text.
+- Verified in headless Chrome over CDP:
+  - The Pressing toggle exists. A triggered press with 3 pressers appears at 0:03 on seed 1. The status pill reads "Away pressing: carrier facing his own goal · 3 pressers". The presser labels explain the trigger and cover shadow.
+  - A tackle happens by 0:15, followed by "Away counter-pressing · 3 pressers" and Home in attacking transition.
+  - Screenshots reviewed in the edit and tactical cameras.
 
 ### M4 — Ball, passing, interceptions ✅ (2026-12-04)
 - Engine:
@@ -70,19 +105,22 @@ _Last updated: 2026-12-04 (M4)_
 - Stack verified to install/build/test together (D-010)
 
 ## Open questions
-- Chosen by Claude without a confirmed answer: D-028 (2-3-5 ref situation), D-029 (scrub mode + possession toggle), D-035 (simulate starts with the home GK), D-036 (physical pass outcomes with receiver meet point), D-041 (turnover cost and patience). Please confirm or redirect.
+- Chosen by Claude without a confirmed answer: D-028 (2-3-5 ref situation), D-029 (scrub mode + possession toggle), D-035 (simulate starts with the home GK), D-036 (physical pass outcomes with receiver meet point), D-041 (turnover cost and patience), and all of M5: D-043 to D-049 (tackle model, what pressing intensity drives, triggers, transition windows, assignment costs, pressure, race corrections). Please confirm or redirect.
 
 ## Known issues / follow-ups
-- No tackles, shots or goals (D-039, PRD scope): a team can keep the ball for long spells (one seed had home at 99 % possession over 2 min). M5 pressing should fix the balance.
-- The race assumes players start from rest; estimate vs outcome still differ (some p ≈ 0.9 passes get cut out). Good enough for decisions; revisit with velocity-aware time-to-reach if it matters.
+- No shots or goals (PRD scope), no fouls, no dribbling past a man: a challenge is a single seeded roll (D-043).
+- Turnovers are probably too frequent compared with real football (≈ 2.75 interceptions per team per minute), so a press runs on ≈ 74 % of ticks, mostly as counter-presses. Tune with pass completion in M6.
+- Lane blockers can be sent on long runs (up to ~30 m) when they are the cheapest option; there is no cap on run length and no cost for leaving the shape yet.
+- Phases and press arrows switch one tick (50 ms) after a turnover, because phases are decided from the previous snapshot. Invisible in practice.
+- The race still assumes straight-line runs without turning. Estimate and outcome now agree in aggregate (D-049), but single passes can still surprise.
 - Restarts are generic (D-038): no throw-in/corner/goal-kick shapes.
-- Players may overrun a touchline by up to ~1 m while braking after a ball on the line (allowed, tested ≤ 2 m).
+- Players may overrun a touchline by ~2–2.5 m when they sprint after a ball going out and fetch it for the restart (allowed; tested ≤ 3 m).
 - Changing the seed while paused restarts the match and resumes nothing; press Play.
 - Shape tuning:
   - In build-up the team is very long in possession: about 40 m between the second line and the front five in reference situation 1, because compactness applies only out of possession.
   - A default box-to-box 8 can end up alone between the lines.
   - Tune in M6, or add an in-possession max depth.
-- Out-of-possession "first presser" roles only lean toward the ball; real pressing is M5. The traditional winger does not track the full-back.
+- The traditional winger does not track the full-back (no man-marking).
 - No collision avoidance between opponents: tokens of different teams can overlap (e.g. a striker on a centre-back's spot).
 - §2.4 lane heuristics deferred (D-032). "Max line gap" exists only as an out-of-possession max depth.
 - Team parameters (block height, compactness, width) are read by the engine but there is no UI to edit them yet (team-parameter panel and presets are M6 per ROADMAP).

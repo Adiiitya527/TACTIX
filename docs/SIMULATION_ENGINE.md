@@ -90,6 +90,10 @@ The pass is intercepted at the first `k` where `min_o(to_k) < tb_k − MARGIN`. 
 
 **As implemented in M4** (`kinematics/interception.ts`): `timeToReach` accelerates from rest to top speed (pace-derived) and stops 1 m short (control reach); reaction delay 0.25 s; SCALE 0.25 s. The receiver also races (no reaction delay): sampling stops at the first point he reaches before the ball (the meet point), so opponents can only intercept before it. The race is an estimate for decisions and the overlay; the outcome is decided by the simulated ball (D-036).
 
+**Changed in M5 (D-049):**
+- An opponent's reaction delay scales with his distance from the path: 0 if his body is already within reach (a cover shadow blocks without reacting), the full 0.25 s from 2 m beyond reach.
+- In passing.ts opponents start from pos + vel · reactionDelay: they keep their momentum while they react.
+
 ## 6. Pass decision
 ```
 for r in teammates (excluding carrier):
@@ -110,8 +114,23 @@ xT: coarse 12×8 grid of values (expected-threat concept from public football an
 - **Assignment**: build a cost matrix of time-to-reach from candidate pressers to targets (carrier and his top-k passing options). Solve with the Hungarian algorithm, which gives stable, non-flickering assignments. The number of pressers scales with `pressingIntensity`.
 - **Presser target**: a point on the carrier→goal line, biased to cut the carrier's best pass (cover shadow).
 
+**As implemented in M5** (`behaviour/pressing.ts`, `behaviour/hungarian.ts`):
+- **Triggers (D-045).** On reception: a back pass of more than 5 m, or a pass to a (inverted) full-back. Every tick: the carrier facing his own goal, or the ball within 6 m of a touchline. They are ignored when the ball is in the defenders' low block or their intensity is below 0.15. A trigger opens a 3.5 s window, refreshed by new triggers.
+- **Pressers (D-044).** Without a trigger one player contains the ball. With one, round(lerp(1, 4, pressingIntensity)) press: the ball presser plus lane blockers for the carrier's best options.
+- **Assignment (D-047).** Cost = time to reach − 0.4 s for keeping last tick's job + 1.5 s for centre-backs; GK and beaten players are excluded. Solved with the Hungarian algorithm every tick.
+- **Target points.** The ball presser goes lerp(4, 1, intensity) m goal-side of the carrier, bent 40 % toward his best pass. Lane blockers stand on the carrier → receiver line, 3 m from the receiver.
+- **Team shape.** While pressing, the team is in phase `press` and its defensive and midfield lines step up 6 · intensity m. This shows as a labelled block contribution.
+- **Pressure and challenges (D-048, D-043).** An opponent within 3 m makes the carrier decide within 0.3 s. A presser in contact (≤ 1.3 m) for 0.5 s makes one seeded challenge, success ≈ 45 % ± pace. The loser of a challenge is "beaten" for 1.2 s.
+- **Explanations.** Labels read, e.g., "Presses #4 (trigger: back pass): goal-side, screening the pass to #6" and "Blocks the passing lane to #6 (…) (cover shadow)".
+
 ## 8. Transitions
 On a possession change: switch phase to TRANSITION_*, start the timer. When defending, the nearest `n(pressingIntensity)` players counter-press and the rest recover to block slots. When attacking, players with space behind the opposition line make forward runs.
+
+**As implemented in M5** (`behaviour/transitions.ts`, D-046):
+- **Turnovers.** Interceptions, tackles and loose-ball recoveries that change possession, not restarts.
+- **Losers:** `transitionDefence` for 5 s. They counter-press with round(lerp(1, 5, intensity)) players; the rest take their positional targets.
+- **Winners:** `transitionAttack` for 5 s, at directness ≥ 0.85. Attack-line players sprint to 15 m beyond the offside line while onside, else hold just onside. Pass leading then makes through balls into that space an option.
+- **Assumptions.** The 5 s windows are a widely cited heuristic. Who makes the runs is a simplification (no midfield runners).
 
 ## 9. Easy vs hard
 
@@ -127,7 +146,7 @@ Each becomes a scenario test plus a visual check:
 2. Same team out of possession, mid-block → flat back four, compact 4-5-1 / 4-1-4-1.
 3. Ball on the right touchline at halfway → defending team shifts toward the ball; the far-side winger is narrow.
 4. False nine in possession → the striker's x is behind the opponents' defensive line, between their lines.
-5. High press triggered by a back pass → ≥ 3 pressers assigned, defensive line steps up.
+5. High press triggered by a back pass → ≥ 3 pressers assigned, defensive line steps up. (M5 scenario: pivot → right centre-back in midfield, away 4-4-2 at intensity 0.5 vs a 0.1 control.)
 
 ## 11. Determinism contract
 `runSim(tactic, seed, N)` gives a byte-identical snapshot across runs. Tested in CI with a snapshot hash.

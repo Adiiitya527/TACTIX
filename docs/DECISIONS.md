@@ -78,10 +78,45 @@ Format: ID · date · decision · why · status. New decisions are appended; sup
 
 **D-038 · 2026-12-04 · Simplified restarts.** A ball crossing any line goes out of play at the crossing point and the other team restarts: their nearest player fetches it and plays on. No distinction between throw-ins, corners and goal kicks, no 9.15 m retreat, no goals (shooting is out of MVP scope). *Accepted (M4).*
 
-**D-039 · 2026-12-04 · No tackles in M4.** Possession changes only through the ball: interceptions, loose balls and restarts. A carrier cannot be dispossessed while holding; pressure only shortens his decision time. Pressing and ball-winning arrive in M5. *Accepted (M4).*
+**D-039 · 2026-12-04 · No tackles in M4.** Possession changes only through the ball: interceptions, loose balls and restarts. A carrier cannot be dispossessed while holding; pressure only shortens his decision time. Pressing and ball-winning arrive in M5. *Accepted (M4); superseded by D-043 in M5.*
 
 **D-040 · 2026-12-04 · Receivers in an offside position are not pass options.** Judged when the pass is chosen, from the receiver's position against the offside limit (second-last opponent / ball / halfway, from the previous tick). *Accepted (M4).*
 
 **D-041 · 2026-12-04 · Pass scoring: turnover cost includes our own threat; carriers are patient.** §6 sets risk = (1 − p) · turnoverCost(carrier zone). With only the opponent's xT as cost, a 25 % pass toward the box outscored a safe square pass. Risk is now (1 − p) · weight · (our xT here + opponent xT here), with weight from directness. A carrier whose best option has p < 0.6 re-looks every 0.25 s for up to 4 s after getting the ball before he must pass. Progression weights were lowered (0.0005–0.002 per metre). Measured over 5 seeds × 2 min: chosen passes average p ≈ 0.87, completion ≈ 70–90 %. *Chosen by Claude during M4; all numbers are tuning assumptions in config.ts.*
 
 **D-042 · 2026-12-04 · What the attributes do (D-009).** Pace sets top speed and acceleration, so it affects positioning, chasing and every interception race. Passing sets pass firmness (arrival speed 7–11 m/s, so better passers' balls spend less time exposed) and decision temperature (better passers pick the best option more consistently). *Accepted (M4).*
+
+**D-043 · 2026-12-04 · Tackles: one seeded challenge after half a second of contact.** A defender who stays within 1.3 m of the carrier for 0.5 s makes one challenge, decided with the seeded RNG: success 0.45 + 0.2 · (presser pace − carrier pace), clamped to 0.05–0.95. A win gives him the ball (event `tackled`) and the dispossessed carrier cannot press for 1.2 s. A loss (event `evaded`) puts the presser out of the press for 1.2 s ("beaten"). No fouls, no 50/50 loose balls. *Chosen by Claude during M5; all numbers are tuning assumptions in config.ts. Supersedes D-039.*
+
+**D-044 · 2026-12-04 · What `pressingIntensity` drives.** It sets:
+- How many players press. One player always contains the ball. A triggered press commits round(lerp(1, 4, intensity)); a counter-press commits round(lerp(1, 5, intensity)). At the default 0.5 that is 3 for both.
+- How close the ball presser goes: lerp(4, 1, intensity) m goal-side of the carrier.
+- How far the defensive and midfield lines step up while pressing: 6 · intensity m (capped at the out-of-possession max line height).
+- Whether triggers count at all: below 0.15 they are ignored.
+
+It does not change the block shape otherwise. *Chosen by Claude during M5.*
+
+**D-045 · 2026-12-04 · Press triggers and their window.** The triggers fall into two groups:
+- **On reception:** a back pass (the receiver is more than 5 m behind the pass origin, in the attacking team's frame) and a pass to a full-back or inverted full-back.
+- **Every tick:** the carrier faces his own goal (|heading| > 2.1 rad in his team frame), or the ball is within 6 m of a touchline.
+
+The checks happen in that order. A team whose low block contains the ball ignores triggers and holds its shape. A trigger opens a 3.5 s press window, and a new trigger refreshes it. The press ends early if the pressing team wins the ball. "Poor first touch" is not modelled. *ASSUMPTION: these are common coaching cues, not established rules; chosen by Claude during M5.*
+
+**D-046 · 2026-12-04 · Transitions open on open-play turnovers only.** An interception, tackle or loose-ball recovery that changes possession is a turnover. Restarts are not. For 5 s the losers are in `transitionDefence` and counter-press. For 5 s the winners are in `transitionAttack`: they play at directness ≥ 0.85, and their attack-line players (roles in the attack line, including 4-4-2 traditional wingers) sprint to 15 m beyond the offside line while they are onside, or else hold just onside. *ASSUMPTION: the ~5 s counter-press window is a widely cited heuristic, not a law; the counter-attack window mirrors it. Chosen by Claude during M5.*
+
+**D-047 · 2026-12-04 · Presser assignment by the Hungarian algorithm.** The setup:
+- **Targets:** the carrier first, then the receivers of his best-scoring pass options, up to the presser count.
+- **Ball target point:** goal-side of the carrier, bent 40 % toward his best pass.
+- **Lane target point:** on the carrier → receiver line, 3 m from the receiver.
+- **Candidates:** the defending team's outfield players who are not beaten. The goalkeeper never presses.
+- **Cost:** time to reach the point, minus 0.4 s if the player had the same job last tick (stability), plus 1.5 s for centre-backs (they are reluctant to leave the line).
+
+The assignment is solved optimally every tick. Ball duties (receive, intercept, chase) override pressing, and pressing overrides counter-attack runs. *Chosen by Claude during M5.*
+
+**D-048 · 2026-12-04 · Pressure shortens the decision but keeps patience.** An opponent within 3 m means pressure: the carrier decides within 0.3 s of getting the ball, instead of after his normal hold time. If no option is safe (best p < 0.6) he still shields and re-looks, which invites the challenge (D-043). The first version also removed his patience under pressure. That forced hurried low-p passes into the press: completion fell to ~51 % and there were no tackles. *Chosen by Claude during M5 tuning.*
+
+**D-049 · 2026-12-04 · Interception race: body blocks and momentum.** Two corrections to the §5 estimate, found while tuning M5. The ball presser stood between the carrier and his best pass and won the ball 1–2 m from the passer within 0.1 s, while the race still predicted p ≈ 0.7.
+- **Duel distance:** an opponent's reaction delay scales from 0, for one whose body is already within reach of the path, up to the full 0.25 s for one 2 m or more beyond reach.
+- **Momentum:** an opponent keeps his current velocity during the reaction time, so the race starts him from pos + vel · 0.25 s.
+
+Over 5 seeds × 2 min, the chosen passes' mean p (≈ 0.79) now roughly matches the measured completion (≈ 69 %). *ASSUMPTION: the 2 m duel distance is tuned, not measured. Chosen by Claude during M5.*

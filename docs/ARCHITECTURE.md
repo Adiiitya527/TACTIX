@@ -48,8 +48,10 @@ src/
     behaviour/
       passing.ts            pass options: race → p, xT value, risk, score; seeded softmax choice; hold time
       possession.ts         ball state machine (controlled / inFlight / loose / outOfPlay) + ball behaviours
-      pressing.ts           triggers + assignment (Hungarian)
-      transitions.ts        counter-press / counter-attack windows
+      hungarian.ts          optimal assignment (rows ≤ cols), deterministic tie-breaking
+      pressing.ts           press triggers + window, presser count, Hungarian assignment, cover-shadow
+                            points, contact and seeded challenges (tackles)
+      transitions.ts        counter-press / counter-attack windows, counter directness, runs beyond the line
     kinematics/
       steering.ts           arrive steering with pace-derived limits
       ball.ts               ground-ball kinematics (launch speed, rolling, time to roll)
@@ -61,7 +63,9 @@ src/
     sim/
       rng.ts                mulberry32 seeded PRNG
       initial.ts            snapshot with everyone on his base slot
-      step.ts               step(snapshot, input, dt) → next snapshot (input: tactics + scrub or simulate control)
+      step.ts               step(snapshot, input, dt) → next snapshot (input: tactics + scrub or simulate control);
+                            simulate: phases (press/transition overrides) → targets → behaviours (ball > press >
+                            counter runs) → steering → challenges → ball state machine → turnovers → triggers
       runner.ts             FixedStepRunner (accumulator, prev/current, alpha) + runSim
     index.ts                public engine API
   state/
@@ -77,7 +81,8 @@ src/
     pitch/                  Pitch.tsx, markings (geometry), stripes material
     players/                PlayerTokens.tsx (instanced), SelectionRing.tsx, liveTokens.ts (render-local per-frame state)
     ball/                   Ball.tsx (scrub mode, draggable)
-    overlays/               ShapeOverlays (lines, hull), PassLanes; later Voronoi, PressArrows, WhyArrows
+    overlays/               ShapeOverlays (lines, hull), PassLanes, PressArrows (presser → assigned point);
+                            later Voronoi, WhyArrows
     interaction/            drag maths, useGroundPicker (pointer → ground raycast)
   ui/
     panels/                 TeamPanel, FormationPicker, TeamParamsPanel
