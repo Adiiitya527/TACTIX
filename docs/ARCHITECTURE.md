@@ -35,7 +35,8 @@ src/
       frames.ts             team frame ↔ world frame (180° rotation for away)
     formation/
       presets.ts            6 presets as slot lists in team frame (metres)
-      slots.ts              slot lookup, overrides from editor drags
+      slots.ts              world-frame slots with editor overrides applied
+      tactic.ts             TeamTactic factory and pure updates (formation, overrides, players)
     positioning/
       pipeline.ts           computeTarget(player, ctx) → { target, contributions[] }
       modifiers/
@@ -68,7 +69,7 @@ src/
     Scene.tsx               Canvas, lights, camera rig
     cameras/                EditCamera (ortho), TacticalCamera (persp), transitions
     pitch/                  Pitch.tsx, markings (geometry), stripes material
-    players/                PlayerTokens.tsx (instanced), SelectionRing.tsx
+    players/                PlayerTokens.tsx (instanced), SelectionRing.tsx, liveTokens.ts (render-local per-frame state)
     ball/                   Ball.tsx
     overlays/               Lines, Hull, Voronoi, PassLanes, PressArrows, WhyArrows
     interaction/            drag on ground plane (raycast), selection

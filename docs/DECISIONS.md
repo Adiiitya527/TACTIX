@@ -43,3 +43,15 @@ Format: ID · date · decision · why · status. New decisions are appended; sup
 **D-020 · 2026-12-04 · Engine purity is enforced by lint.** An oxlint `no-restricted-imports` override on `src/engine/**` rejects react, three, @react-three/*, zustand and leva imports (verified with a probe file). *Accepted.*
 
 **D-021 · 2026-12-04 · Camera transition is a dolly zoom on one perspective camera.** Edit → tactical: swap to the perspective camera at a near-orthographic pose (FOV 6°, matched framing), then animate tilt, FOV and distance. Tactical → edit: animate back, and swap to the orthographic camera at the end. Near/far planes scale with distance to avoid z-fighting at ~700 m. Tactical framing widens on narrow viewports. *Accepted.*
+
+**D-022 · 2026-12-04 · Player i always occupies slot i; identity vs role.** Name, shirt number and attributes belong to the player and survive formation changes. The role belongs to the slot: changing formation resets every role to the new slot's default and clears position overrides (they were relative to the old shape). Slot 0 is always the goalkeeper and no outfield slot may be (enforced in the inspector and the save-file schema). *Accepted (M2).*
+
+**D-023 · 2026-12-04 · Dragging only in the edit camera; the store is written once per drag.** The live drag preview lives in a render-local `LiveTokens` object (invariant 4) and is committed to `tacticStore` on pointer-up. A press becomes a drag only after 0.25 m of travel, so clicks never nudge slots. Escape aborts a drag. In the tactical camera, clicks select and drags orbit. *Accepted (M2).*
+
+**D-024 · 2026-12-04 · Slot overrides are stored in the team frame and clamped to the pitch, not to the own half.** D-012's own-half rule applies to presets only; users may push a slot higher (e.g. a striker on the last line). *Accepted (M2).*
+
+**D-025 · 2026-12-04 · Save format v1 and storage.** One `SavedTactic` (`app: 'tactix'`, `schemaVersion: 1`, `savedAt`) holds both teams: tactic, team parameters (defaults until M6, included now to avoid a v2 in M3), players, overrides and kits. Named saves live in one localStorage key, `tactix:saves`; saving with an existing name (case-insensitive) replaces it. Unreadable entries are kept and counted rather than deleted, and the app refuses to write over storage it cannot parse. No autosave. *Accepted (M2).*
+
+**D-026 · 2026-12-04 · Default attributes are 0.6 pace / 0.6 passing for every player.** An assumption with no data behind it; leaves room to edit both ways. The inspector states that the engine reads them from M3 (pace) and M4 (passing). *Accepted (M2).*
+
+**D-027 · 2026-12-04 · Duplicate shirt numbers within a team are warned about, not blocked.** Blocking would make swapping two numbers impossible without a temporary third number. Numbers must be integers 1–99. *Accepted (M2).*
