@@ -27,7 +27,7 @@ function positionalHome(): TeamTactic {
 }
 
 function settle(home: TeamTactic, away: TeamTactic, possession: 'home' | 'away', ball: Vec2): Snapshot {
-  const input: StepInput = { tactics: { home, away }, possession, ball }
+  const input: StepInput = { tactics: { home, away }, control: { kind: 'scrub', possession, ball } }
   return runSim(createInitialSnapshot(home, away), input, SETTLE_TICKS)
 }
 

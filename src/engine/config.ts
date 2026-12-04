@@ -112,6 +112,69 @@ export const CONFIG = {
     /** Cap on sim steps per rendered frame, so a long pause can't freeze the tab. */
     maxStepsPerFrame: 5,
   },
+
+  ball: {
+    /** Rolling deceleration of a ground ball (m/s²). Real values depend on grass; ~1–3 is typical of models. */
+    rollingDecel: 1.8,
+    /** A controlled ball sits this far in front of the carrier. */
+    dribbleOffset: 0.6,
+    /** A player takes the ball when it passes within this distance of him (leg reach). */
+    controlRadius: 1.0,
+    /** Ground passes arrive at lerp(slow, fast, passing) m/s; v0 follows from distance and deceleration. */
+    arrivalSpeedSlow: 7,
+    arrivalSpeedFast: 11,
+    /** Hard cap on pass speed (m/s). */
+    maxPassSpeed: 24,
+    /** A pass no one controls becomes loose this far beyond its target. */
+    missSlack: 3,
+    /** The passer cannot touch his own pass for this long (s). */
+    passerIgnore: 0.3,
+  },
+
+  interception: {
+    /** Before an opponent reacts to a pass (s). */
+    reactionDelay: 0.25,
+    /** Path sampling step along a pass (s of ball travel). */
+    sampleDt: 0.05,
+    /** p = σ(margin / scale): seconds of margin for p to move from 0.5 to 0.73. */
+    marginScale: 0.25,
+  },
+
+  passing: {
+    /** Carrier holds the ball for lerp(min, max, space) seconds; space = nearest opponent / spaceRef. */
+    holdMin: 0.6,
+    holdMax: 2.2,
+    spaceRef: 12,
+    /** directness 1 shortens holding by this fraction. */
+    directHoldCut: 0.4,
+    /** Value of forward metres, lerp(patient, direct, directness), per metre gained. */
+    progressionWPatient: 0.0005,
+    progressionWDirect: 0.002,
+    /** Value per opponent line the pass goes through. */
+    lineBreakW: 0.04,
+    /**
+     * Cost of losing the ball = weight · (our xT here + opponent xT here), weight = lerp(patient, direct, directness):
+     * direct teams accept more risk.
+     */
+    riskPatient: 3,
+    riskDirect: 1.5,
+    /** Softmax temperature over pass scores: lerp(poor, good, passing). Lower = more decisive. */
+    temperaturePoor: 0.01,
+    temperatureGood: 0.003,
+    /** If the best option is below this p, the carrier waits (re-looks every retryTicks) up to maxHold s after getting the ball. */
+    patienceP: 0.6,
+    retryTicks: 5,
+    maxHold: 4,
+    /** Passes shorter than this are not considered (m). */
+    minPassLength: 5,
+    /** Max pass length for ground passes (m). Aerial balls are out of MVP scope. */
+    maxPassLength: 45,
+    /** Carrier dribbles forward into space when the nearest opponent is farther than this (m). */
+    carrySpace: 10,
+    carryStep: 5,
+    /** Carrying speed relative to top speed. */
+    carrySpeedFactor: 0.7,
+  },
 } as const
 
 export type Config = typeof CONFIG

@@ -8,13 +8,14 @@ import { step, type StepInput } from './step'
 const home = createTeamTactic('Home', '4-3-3')
 const away = createTeamTactic('Away', '4-4-2')
 const initial = createInitialSnapshot(home, away)
-const input: StepInput = { tactics: { home, away }, possession: 'home', ball: { x: -20, y: 10 } }
+const ball = { x: -20, y: 10 }
+const input: StepInput = { tactics: { home, away }, control: { kind: 'scrub', possession: 'home', ball } }
 
-describe('step', () => {
+describe('step (scrub)', () => {
   it('advances the tick and carries the input ball', () => {
     const s = step(initial, input, TICK_DT)
     expect(s.tick).toBe(1)
-    expect(s.ball.pos).toEqual(input.ball)
+    expect(s.ball.pos).toEqual(ball)
     expect(s.players).toHaveLength(22)
     expect(s.targets).toHaveLength(22)
   })

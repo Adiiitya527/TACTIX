@@ -1,5 +1,6 @@
 import type { TeamSide } from '../geometry/frames'
 import type { Vec2 } from '../geometry/vec2'
+import type { RngState } from '../sim/rng'
 
 
 /** MVP role set (PRD §2.3). */
@@ -90,7 +91,12 @@ export type Phase =
   | 'transitionDefence'
   | 'transitionAttack'
 
-export type BallMode = 'controlled' | 'inFlight' | 'loose'
+/**
+ * controlled: at a carrier's feet. inFlight: a pass is travelling (see Snapshot.pass).
+ * loose: rolling or still, nobody's. outOfPlay: crossed a line; only the team in
+ * possession (the restart team) may collect it (simplified restarts, D-038).
+ */
+export type BallMode = 'controlled' | 'inFlight' | 'loose' | 'outOfPlay'
 
 export interface BallState {
   readonly pos: Vec2
@@ -129,12 +135,76 @@ export interface PlayerTarget {
   readonly contributions: readonly Contribution[]
 }
 
-/** Immutable world state at one tick. Behaviour fields are minimal until M4–M5. */
+/**
+ * One pass option for the carrier, scored as in SIMULATION_ENGINE.md §6.
+ * score = p · value − risk, value = xT + progression + line breaks.
+ */
+export interface PassOption {
+  readonly receiverId: number
+  /** Predicted reception point (world). */
+  readonly target: Vec2
+  readonly length: number
+  /** Estimated completion probability from the interception race. */
+  readonly p: number
+  /** Opponent most likely to cut the pass out, and his margin (s; negative = he gets there first). */
+  readonly threatId: number | null
+  readonly threatPoint: Vec2 | null
+  /** Where the receiver meets the ball (he runs there while it travels). */
+  readonly meetPoint: Vec2
+  readonly margin: number
+  readonly xT: number
+  readonly progression: number
+  readonly linesBroken: number
+  readonly value: number
+  readonly risk: number
+  readonly score: number
+}
+
+/** A pass in flight. Positions are world frame. */
+export interface PassState {
+  readonly passerId: number
+  readonly receiverId: number
+  readonly origin: Vec2
+  readonly target: Vec2
+  readonly length: number
+  readonly speed: number
+  readonly startTick: number
+  /** Estimated completion probability when it was played. */
+  readonly p: number
+  /** Opponent with the best chance to intercept, and where (behaviour target while the ball travels). */
+  readonly threatId: number | null
+  readonly threatPoint: Vec2 | null
+  /** Where the receiver comes to meet the ball. */
+  readonly meetPoint: Vec2
+}
+
+/** Something that happened to the ball; the latest one is kept for the UI. */
+export type SimEvent =
+  | { readonly kind: 'pass'; readonly tick: number; readonly passerId: number; readonly receiverId: number; readonly p: number; readonly rank: number; readonly optionCount: number }
+  | { readonly kind: 'received'; readonly tick: number; readonly playerId: number; readonly passerId: number }
+  | { readonly kind: 'intercepted'; readonly tick: number; readonly playerId: number; readonly passerId: number }
+  | { readonly kind: 'loose'; readonly tick: number; readonly passerId: number }
+  | { readonly kind: 'recovered'; readonly tick: number; readonly playerId: number }
+  | { readonly kind: 'outOfPlay'; readonly tick: number; readonly restartFor: TeamSide }
+  | { readonly kind: 'restart'; readonly tick: number; readonly playerId: number }
+
+/** Immutable world state at one tick. */
 export interface Snapshot {
   readonly tick: number
   readonly players: readonly PlayerState[]
   readonly ball: BallState
+  /** Team in possession: carrier's team, passer's team in flight, last touch when loose, restart team when out of play. */
+  readonly possession: TeamSide
   readonly phase: Readonly<Record<TeamSide, Phase>>
   /** Committed targets (WORLD frame), index = player id. Steering moves toward these. */
   readonly targets: readonly PlayerTarget[]
+  /** The pass in flight, if any. */
+  readonly pass: PassState | null
+  /** Tick at which the carrier decides what to do (decision timing, §6). */
+  readonly decisionTick: number
+  /** The carrier's scored options this tick, best first (passing-lanes overlay). */
+  readonly passOptions: readonly PassOption[]
+  readonly lastEvent: SimEvent | null
+  /** Seeded PRNG state (invariant 2); only pass choice draws from it. */
+  readonly rng: RngState
 }

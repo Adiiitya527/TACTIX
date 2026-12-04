@@ -37,6 +37,13 @@ export class FixedStepRunner {
     return steps
   }
 
+  /** Exactly one tick, regardless of accumulated time (the Step button). */
+  stepOnce(input: StepInput): void {
+    this.prev = this.current
+    this.current = step(this.current, input, this.dt)
+    this.accumulator = 0
+  }
+
   /** Interpolation factor between prev and current, in [0, 1). */
   get alpha(): number {
     return this.accumulator / this.dt
