@@ -1,5 +1,6 @@
 import { FORMATION_IDS, type TeamSide } from '../../engine'
 import { useTacticStore } from '../../state/tacticStore'
+import { buttonClass } from '../components/styles'
 
 interface TeamPanelProps {
   side: TeamSide
@@ -9,6 +10,8 @@ interface TeamPanelProps {
 export function TeamPanel({ side }: TeamPanelProps) {
   const team = useTacticStore((s) => s.teams[side])
   const setFormation = useTacticStore((s) => s.setFormation)
+  const resetSlotOverrides = useTacticStore((s) => s.resetSlotOverrides)
+  const movedCount = team.slotOverrides.filter((o) => o !== null).length
   const headingId = `team-${side}-heading`
 
   return (
@@ -39,7 +42,7 @@ export function TeamPanel({ side }: TeamPanelProps) {
                 aria-pressed={active}
                 onClick={() => setFormation(side, id)}
                 className={[
-                  'rounded-md border px-2 py-1.5 font-mono text-xs tabular-nums transition-colors',
+                  'whitespace-nowrap rounded-md border px-1 py-1.5 font-mono text-xs tabular-nums transition-colors',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                   active
                     ? 'border-accent/60 bg-accent/15 text-ink'
@@ -52,6 +55,20 @@ export function TeamPanel({ side }: TeamPanelProps) {
           })}
         </div>
       </fieldset>
+
+      <div className="mt-3 flex items-center gap-2">
+        <span className="text-[11px] text-faint">
+          {movedCount === 0 ? 'All players on preset slots' : `${movedCount} moved`}
+        </span>
+        <button
+          type="button"
+          disabled={movedCount === 0}
+          onClick={() => resetSlotOverrides(side)}
+          className={`${buttonClass} ml-auto`}
+        >
+          Reset positions
+        </button>
+      </div>
     </section>
   )
 }
