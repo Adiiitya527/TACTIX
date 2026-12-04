@@ -25,10 +25,13 @@ export function createInitialSnapshot(home: TeamTactic, away: TeamTactic): Snaps
     vel: ZERO,
     facing: s.facing,
   })
+  const players = [...worldSlots(home, 'home').map(toState('home')), ...worldSlots(away, 'away').map(toState('away'))]
   return {
     tick: 0,
-    players: [...worldSlots(home, 'home').map(toState('home')), ...worldSlots(away, 'away').map(toState('away'))],
+    players,
     ball: { pos: ZERO, vel: ZERO, mode: 'loose', carrierId: null },
     phase: { home: 'midBlock', away: 'midBlock' },
+    // Until the first tick every player's target is simply his base slot.
+    targets: players.map((p) => ({ target: p.pos, contributions: [{ source: 'slot', label: 'Base slot', delta: p.pos }] })),
   }
 }

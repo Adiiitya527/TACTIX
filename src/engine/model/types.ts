@@ -109,10 +109,32 @@ export interface PlayerState {
   readonly facing: number
 }
 
-/** Immutable world state at one tick. Behaviour fields are minimal until M3–M5. */
+/** Where a contribution to a target position comes from (SIMULATION_ENGINE.md §2). */
+export type ContributionSource = 'slot' | 'block' | 'role' | 'behaviour' | 'constraint'
+
+/**
+ * One labelled step of the target pipeline (CLAUDE.md invariant 6).
+ * The first contribution is the base slot as an absolute position; every
+ * later one is a displacement. Their sum is the target.
+ */
+export interface Contribution {
+  readonly source: ContributionSource
+  readonly label: string
+  readonly delta: Vec2
+}
+
+/** A player's target position and why he wants to be there. */
+export interface PlayerTarget {
+  readonly target: Vec2
+  readonly contributions: readonly Contribution[]
+}
+
+/** Immutable world state at one tick. Behaviour fields are minimal until M4–M5. */
 export interface Snapshot {
   readonly tick: number
   readonly players: readonly PlayerState[]
   readonly ball: BallState
   readonly phase: Readonly<Record<TeamSide, Phase>>
+  /** Committed targets (WORLD frame), index = player id. Steering moves toward these. */
+  readonly targets: readonly PlayerTarget[]
 }
