@@ -23,3 +23,11 @@ export function toScene(v: Vec2, height = 0): ScenePoint {
 export function headingToSceneYaw(heading: number): number {
   return heading
 }
+
+/**
+ * Inverse of toScene for points on (or projected onto) the ground plane:
+ * scene (x, ·, z) → engine (x, −z). Used for pointer picking.
+ */
+export function fromScene(x: number, z: number): Vec2 {
+  return { x, y: 0 - z }
+}

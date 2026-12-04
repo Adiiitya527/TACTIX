@@ -1,4 +1,5 @@
 import { Canvas } from '@react-three/fiber'
+import { useUiStore } from '../state/uiStore'
 import { CameraRig } from './cameras/CameraRig'
 import { Pitch } from './pitch/Pitch'
 import { PlayerTokens } from './players/PlayerTokens'
@@ -15,6 +16,8 @@ export function Scene() {
       dpr={[1, 2]}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ background: '#0a0d0c' }}
+      // A click on empty pitch clears the selection (R3F ignores clicks that moved > 2 px, e.g. orbits).
+      onPointerMissed={() => useUiStore.getState().selectPlayer(null)}
     >
       <hemisphereLight args={['#ffffff', '#3a4a3e', 1.6]} />
       <directionalLight position={[-30, 60, 40]} intensity={1.6} />

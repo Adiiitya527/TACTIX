@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fromAngle } from '../engine'
-import { headingToSceneYaw, toScene } from './coords'
+import { fromScene, headingToSceneYaw, toScene } from './coords'
 
 /** Rotates a scene vector about +Y by `yaw` (three.js convention, right-handed). */
 function rotateY([x, y, z]: [number, number, number], yaw: number): [number, number, number] {
@@ -30,6 +30,15 @@ describe('toScene', () => {
       const actual = rotateY([1, 0, 0], headingToSceneYaw(h))
       expect(actual[0]).toBeCloseTo(expected[0], 12)
       expect(actual[2]).toBeCloseTo(expected[2], 12)
+    }
+  })
+})
+
+describe('fromScene', () => {
+  it('inverts toScene on the ground plane', () => {
+    for (const v of [{ x: 10, y: 20 }, { x: -52.5, y: -34 }, { x: 0, y: 0 }]) {
+      const [x, , z] = toScene(v, 1.7)
+      expect(fromScene(x, z)).toEqual(v)
     }
   })
 })

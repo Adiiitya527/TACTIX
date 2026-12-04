@@ -1,27 +1,33 @@
 import { ZERO } from '../geometry/vec2'
 import { worldSlots } from '../formation/slots'
-import type { Formation, PlayerState, Snapshot } from '../model/types'
+import { PLAYERS_PER_TEAM } from '../formation/tactic'
+import type { PlayerState, Snapshot, TeamTactic } from '../model/types'
 
-/** Number of players per team; global ids are home 0–10, away 11–21. */
-export const PLAYERS_PER_TEAM = 11
+/** Global player id: home 0–10, away 11–21. */
+export function playerId(side: 'home' | 'away', slotIndex: number): number {
+  return side === 'home' ? slotIndex : PLAYERS_PER_TEAM + slotIndex
+}
+
+/** Inverse of playerId. */
+export function playerRef(id: number): { side: 'home' | 'away'; slotIndex: number } {
+  if (!Number.isInteger(id) || id < 0 || id >= 2 * PLAYERS_PER_TEAM) throw new RangeError(`invalid player id ${id}`)
+  return id < PLAYERS_PER_TEAM ? { side: 'home', slotIndex: id } : { side: 'away', slotIndex: id - PLAYERS_PER_TEAM }
+}
 
 /**
- * Static snapshot with every player standing on his formation slot, ball on
- * the centre spot. This is what M1 renders; the sim loop (M3) starts from it.
+ * Static snapshot with every player standing on his base slot (overrides
+ * applied), ball on the centre spot. The sim loop (M3) starts from this.
  */
-export function createInitialSnapshot(home: Formation, away: Formation): Snapshot {
-  const players: PlayerState[] = [
-    ...worldSlots(home, 'home').map((s) => ({ id: s.slotIndex, pos: s.pos, vel: ZERO, facing: s.facing })),
-    ...worldSlots(away, 'away').map((s) => ({
-      id: PLAYERS_PER_TEAM + s.slotIndex,
-      pos: s.pos,
-      vel: ZERO,
-      facing: s.facing,
-    })),
-  ]
+export function createInitialSnapshot(home: TeamTactic, away: TeamTactic): Snapshot {
+  const toState = (side: 'home' | 'away') => (s: ReturnType<typeof worldSlots>[number]): PlayerState => ({
+    id: playerId(side, s.slotIndex),
+    pos: s.pos,
+    vel: ZERO,
+    facing: s.facing,
+  })
   return {
     tick: 0,
-    players,
+    players: [...worldSlots(home, 'home').map(toState('home')), ...worldSlots(away, 'away').map(toState('away'))],
     ball: { pos: ZERO, vel: ZERO, mode: 'loose', carrierId: null },
     phase: { home: 'midBlock', away: 'midBlock' },
   }

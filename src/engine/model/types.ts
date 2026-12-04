@@ -50,23 +50,33 @@ export interface PlayerAttributes {
   readonly passing: number
 }
 
-/** A player's configuration (the tactic). Not per-tick state. */
-export interface Player {
-  /** Global index 0–21: home players 0–10, away players 11–21. */
-  readonly id: number
-  readonly side: TeamSide
-  readonly slotIndex: number
-  readonly number: number
+/**
+ * One player's editable configuration. Player i of a team always occupies
+ * slot i of the team's formation (D-022): name, number and attributes belong
+ * to the player and survive formation changes; the role belongs to the slot
+ * and resets to the new slot's default when the formation changes.
+ */
+export interface PlayerSetup {
+  /** Free text; empty means "unnamed". */
   readonly name: string
+  /** Shirt number 1–99. */
+  readonly number: number
   readonly role: RoleId
   readonly attributes: PlayerAttributes
 }
 
-export interface Team {
-  readonly side: TeamSide
+/** Override of a slot's base position, team frame (metres). null = use the preset slot. */
+export type SlotOverride = Vec2 | null
+
+/** A team's tactic: everything the engine needs to know about one side. */
+export interface TeamTactic {
   readonly name: string
   readonly formationId: FormationId
   readonly params: TeamParams
+  /** Exactly 11, index-aligned with the formation's slots. */
+  readonly players: readonly PlayerSetup[]
+  /** Exactly 11, index-aligned with the formation's slots. */
+  readonly slotOverrides: readonly SlotOverride[]
 }
 
 /** Phase of play per team (SIMULATION_ENGINE.md §2.2). Behaviour arrives in M3/M5. */
