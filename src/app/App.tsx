@@ -1,3 +1,42 @@
+import { Scene } from '../render/Scene'
+import { useUiStore } from '../state/uiStore'
+import { InspectorPanel } from '../ui/inspector/InspectorPanel'
+import { TeamPanel } from '../ui/panels/TeamPanel'
+import { PlaybackBar } from '../ui/timeline/PlaybackBar'
+import { useCameraHotkey } from '../ui/useCameraHotkey'
+
+/** Layout shell: left panel | pitch (+ bottom bar) | right inspector. */
 export function App() {
-  return <div className="grid h-full place-items-center text-muted">TACTIX</div>
+  useCameraHotkey()
+  const cameraMode = useUiStore((s) => s.cameraMode)
+
+  return (
+    <div className="grid h-full grid-cols-[288px_minmax(0,1fr)_300px] grid-rows-[minmax(0,1fr)_52px]">
+      <aside aria-label="Tactic" className="row-span-2 flex flex-col gap-4 overflow-y-auto border-r border-line bg-surface p-4">
+        <header className="px-1 pb-2 pt-1">
+          <h1 className="text-lg font-bold tracking-[0.2em]">
+            TACTI<span className="text-accent">X</span>
+          </h1>
+          <p className="mt-0.5 text-xs text-faint">Explainable tactics simulator</p>
+        </header>
+        <TeamPanel side="home" />
+        <TeamPanel side="away" />
+      </aside>
+
+      <main className="relative min-h-0 min-w-0">
+        <Scene />
+        <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-line/70 bg-canvas/70 px-2.5 py-1.5 text-[11px] text-muted backdrop-blur-sm">
+          {cameraMode === 'edit' ? 'Edit view · top-down' : 'Tactical view · drag to orbit, scroll to zoom, right-drag to pan'}
+        </div>
+      </main>
+
+      <div className="row-span-2">
+        <InspectorPanel />
+      </div>
+
+      <div className="col-start-2">
+        <PlaybackBar />
+      </div>
+    </div>
+  )
 }
