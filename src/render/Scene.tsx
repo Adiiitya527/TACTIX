@@ -3,6 +3,7 @@ import { useUiStore } from '../state/uiStore'
 import { Ball } from './ball/Ball'
 import { CameraRig } from './cameras/CameraRig'
 import { PassLanes } from './overlays/PassLanes'
+import { PressArrows } from './overlays/PressArrows'
 import { ShapeOverlays } from './overlays/ShapeOverlays'
 import { Pitch } from './pitch/Pitch'
 import { PlayerTokens } from './players/PlayerTokens'
@@ -31,6 +32,7 @@ export function Scene() {
       <Pitch />
       <ShapeOverlays />
       <PassLanes />
+      <PressArrows />
       <PlayerTokens />
       <Ball />
     </Canvas>

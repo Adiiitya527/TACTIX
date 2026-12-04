@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 export type CameraMode = 'edit' | 'tactical'
 
-export type OverlayId = 'lines' | 'hull' | 'passes'
+export type OverlayId = 'lines' | 'hull' | 'passes' | 'press'
 
 interface UiState {
   readonly cameraMode: CameraMode
@@ -19,7 +19,7 @@ interface UiState {
 export const useUiStore = create<UiState>()((set) => ({
   cameraMode: 'edit',
   selectedPlayerId: null,
-  overlays: { lines: false, hull: false, passes: false },
+  overlays: { lines: false, hull: false, passes: false, press: false },
   setCameraMode: (cameraMode) => set({ cameraMode }),
   toggleCameraMode: () => set((s) => ({ cameraMode: s.cameraMode === 'edit' ? 'tactical' : 'edit' })),
   selectPlayer: (selectedPlayerId) => set({ selectedPlayerId }),

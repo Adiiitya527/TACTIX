@@ -1,6 +1,7 @@
 import {
   createInitialSnapshot,
   FixedStepRunner,
+  type PressTrigger,
   type SimEvent,
   type Snapshot,
   type StepInput,
@@ -74,6 +75,8 @@ export interface SimStatus {
   readonly possession: TeamSide
   readonly lastEvent: SimEvent | null
   readonly tick: number
+  /** The running press and how many players it commits right now (M5). */
+  readonly press: { readonly side: TeamSide; readonly trigger: PressTrigger; readonly pressers: number } | null
 }
 
 let status: SimStatus | null = null
@@ -81,11 +84,17 @@ const listeners = new Set<() => void>()
 
 /**
  * Publishes only when something React shows has changed (phase, possession,
- * event, or the clock to the second), so the UI re-renders a few times per
+ * event, press, or the clock to the second), so the UI re-renders a few times per
  * second at most, never per frame.
  */
 export function publishStatus(s: Snapshot | null): void {
-  const next: SimStatus | null = s && { phase: s.phase, possession: s.possession, lastEvent: s.lastEvent, tick: s.tick }
+  const next: SimStatus | null = s && {
+    phase: s.phase,
+    possession: s.possession,
+    lastEvent: s.lastEvent,
+    tick: s.tick,
+    press: s.press && { side: s.press.side, trigger: s.press.trigger, pressers: s.pressAssignments.length },
+  }
   const same =
     next !== null &&
     status !== null &&
@@ -93,6 +102,9 @@ export function publishStatus(s: Snapshot | null): void {
     next.phase.away === status.phase.away &&
     next.possession === status.possession &&
     next.lastEvent === status.lastEvent &&
+    next.press?.side === status.press?.side &&
+    next.press?.trigger === status.press?.trigger &&
+    next.press?.pressers === status.press?.pressers &&
     Math.floor(next.tick * TICK_DT) === Math.floor(status.tick * TICK_DT)
   if (same || (next === null && status === null)) return
   status = next

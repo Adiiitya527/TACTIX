@@ -1,4 +1,4 @@
-import { PLAYERS_PER_TEAM, type Phase, type SimEvent, type TeamSide, type TeamTactic } from '../../engine'
+import { PLAYERS_PER_TEAM, TRIGGER_LABEL, type Phase, type PressTrigger, type SimEvent, type TeamSide, type TeamTactic } from '../../engine'
 
 export const PHASE_LABEL: Record<Phase, string> = {
   buildUp: 'Build-up',
@@ -41,7 +41,18 @@ export function describeEvent(e: SimEvent, teams: Teams): string {
       return `Out of play · ${e.restartFor === 'home' ? 'Home' : 'Away'} restart`
     case 'restart':
       return `${playerLabel(teams, e.playerId)} restarts play`
+    case 'tackled':
+      return `${playerLabel(teams, e.playerId)} wins the ball from ${playerLabel(teams, e.carrierId)}`
+    case 'evaded':
+      return `${playerLabel(teams, e.playerId)} rides the challenge of ${short(teams, e.presserId)}`
   }
+}
+
+/** "Away pressing: back pass · 3 pressers" for the status pill. */
+export function describePress(press: { side: TeamSide; trigger: PressTrigger; pressers: number }): string {
+  const team = press.side === 'home' ? 'Home' : 'Away'
+  const verb = press.trigger === 'counterPress' ? 'counter-pressing' : `pressing: ${TRIGGER_LABEL[press.trigger]}`
+  return `${team} ${verb} · ${press.pressers} presser${press.pressers === 1 ? '' : 's'}`
 }
 
 /** Sim clock as m:ss from a tick count. */

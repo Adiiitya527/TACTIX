@@ -61,6 +61,7 @@ const OVERLAYS: readonly Option<OverlayId>[] = [
   { value: 'lines', label: 'Lines' },
   { value: 'hull', label: 'Hull' },
   { value: 'passes', label: 'Passes' },
+  { value: 'press', label: 'Pressing' },
 ]
 
 /** Seed field: edits are committed on Enter or blur, so typing doesn't restart the match per keystroke. */
