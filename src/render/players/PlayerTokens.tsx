@@ -1,22 +1,29 @@
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { Color, Object3D, Plane, Raycaster, Vector2, Vector3, type InstancedBufferAttribute, type InstancedMesh } from 'three'
-import { createInitialSnapshot, distance, playerRef, PLAYERS_PER_TEAM, type Vec2 } from '../../engine'
+import { Color, Object3D, Vector3, type InstancedBufferAttribute, type InstancedMesh } from 'three'
+import { createInitialSnapshot, distance, playerRef, PLAYERS_PER_TEAM } from '../../engine'
+import { usePlaybackStore } from '../../state/playbackStore'
 import { useTacticStore, type TeamConfig } from '../../state/tacticStore'
 import { useUiStore } from '../../state/uiStore'
 import { fromScene, headingToSceneYaw, toScene } from '../coords'
 import { DRAG_THRESHOLD_M, dragToSlotOverride, dragWorldPosition } from '../interaction/drag'
-import { createLiveTokens, livePosition } from './liveTokens'
+import { GROUND, useGroundPicker } from '../interaction/useGroundPicker'
+import { simHost } from '../sim/simHost'
+import { livePosition, markLiveDirty } from './liveTokens'
 import { SelectionRing } from './SelectionRing'
 import { createTokenAssets, disposeTokenAssets, srgbTriplet, TOKEN } from './tokenAssets'
 
 const COUNT = 2 * PLAYERS_PER_TEAM
-const GROUND = new Plane(new Vector3(0, 1, 0), 0)
 
 interface TokenStyle {
   readonly number: number
   readonly fill: string
   readonly ink: string
+}
+
+/** Slots are dragged only in edit mode with the top-down edit camera (D-023). */
+function canDragSlots(): boolean {
+  return usePlaybackStore.getState().mode === 'edit' && useUiStore.getState().cameraMode === 'edit'
 }
 
 function styles(team: TeamConfig): TokenStyle[] {
@@ -30,17 +37,18 @@ function styles(team: TeamConfig): TokenStyle[] {
  * All 22 players as instanced tokens (blob shadow, puck, facing wedge, shirt
  * number: 4 draw calls) plus the selection ring.
  *
- * Positions live in a render-local `LiveTokens` object and instance matrices
- * are written in useFrame when dirty, so dragging never goes through React or
- * Zustand (invariant 4). The store is written once, when a drag ends.
+ * Positions live in the render-local `simHost.live` object and instance
+ * matrices are written in useFrame when dirty, so neither dragging nor the
+ * simulation goes through React or Zustand (invariant 4).
  *
- * Interaction: click a token to select it (any camera). In the edit camera,
- * press-and-drag moves the player's base slot (D-023).
+ * Interaction: click a token to select it (any camera). In edit mode with the
+ * edit camera, press-and-drag moves the player's base slot (D-023); the store
+ * is written once, when the drag ends. In scrub mode SimDriver owns positions.
  */
 export function PlayerTokens() {
   const home = useTacticStore((s) => s.teams.home)
   const away = useTacticStore((s) => s.teams.away)
-  const get = useThree((s) => s.get)
+  const playbackMode = usePlaybackStore((s) => s.mode)
   const gl = useThree((s) => s.gl)
 
   const shadowRef = useRef<InstancedMesh>(null)
@@ -51,19 +59,21 @@ export function PlayerTokens() {
   const assets = useMemo(() => createTokenAssets(COUNT), [])
   useEffect(() => () => disposeTokenAssets(assets), [assets])
 
-  const live = useMemo(() => createLiveTokens(), [])
+  const live = simHost.live
 
-  // Config → live positions and per-instance colours/numbers (only when the tactic changes).
+  // Config → live positions (edit mode) and per-instance colours/numbers.
   useLayoutEffect(() => {
     const puck = puckRef.current
     const wedge = wedgeRef.current
     const num = numberRef.current
     if (!puck || !wedge || !num) return
 
-    const snapshot = createInitialSnapshot(home, away)
-    live.positions = snapshot.players.map((p) => p.pos)
-    live.facings = snapshot.players.map((p) => p.facing)
-    live.dirty = true
+    if (playbackMode === 'edit') {
+      const snapshot = createInitialSnapshot(home, away)
+      live.positions = snapshot.players.map((p) => p.pos)
+      live.facings = snapshot.players.map((p) => p.facing)
+    }
+    markLiveDirty(live)
 
     const color = new Color()
     const cells = num.geometry.getAttribute('aCell') as InstancedBufferAttribute
@@ -77,7 +87,7 @@ export function PlayerTokens() {
     for (const m of [puck, wedge]) if (m.instanceColor) m.instanceColor.needsUpdate = true
     cells.needsUpdate = true
     inks.needsUpdate = true
-  }, [home, away, live])
+  }, [home, away, live, playbackMode])
 
   // Live positions → instance matrices, only when something moved.
   const dummy = useMemo(() => new Object3D(), [])
@@ -119,15 +129,7 @@ export function PlayerTokens() {
 
   // --- Picking and dragging -------------------------------------------------
 
-  const raycaster = useMemo(() => new Raycaster(), [])
-  /** Ground point (engine coords) under a client-space pointer position. */
-  const groundAt = (clientX: number, clientY: number): Vec2 | null => {
-    const rect = gl.domElement.getBoundingClientRect()
-    const ndc = new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
-    raycaster.setFromCamera(ndc, get().camera)
-    const hit = raycaster.ray.intersectPlane(GROUND, new Vector3())
-    return hit ? fromScene(hit.x, hit.z) : null
-  }
+  const groundAt = useGroundPicker()
 
   const setCursor = (c: string) => {
     gl.domElement.style.cursor = c
@@ -138,7 +140,7 @@ export function PlayerTokens() {
     if (id === undefined || e.button !== 0) return
     e.stopPropagation()
     useUiStore.getState().selectPlayer(id)
-    if (useUiStore.getState().cameraMode !== 'edit') return
+    if (!canDragSlots()) return
 
     const start = livePosition(live, id)
     const hit = e.ray.intersectPlane(GROUND, new Vector3())
@@ -154,7 +156,7 @@ export function PlayerTokens() {
       dragging = true
       setCursor('grabbing')
       live.drag = { id, pos: dragWorldPosition(ground, grabOffset) }
-      live.dirty = true
+      markLiveDirty(live)
     }
     const finish = (commit: boolean) => {
       window.removeEventListener('pointermove', onMove)
@@ -163,7 +165,7 @@ export function PlayerTokens() {
       window.removeEventListener('keydown', onKey)
       const drag = live.drag
       live.drag = null
-      live.dirty = true
+      markLiveDirty(live)
       setCursor('')
       if (commit && dragging && drag) {
         const { side, slotIndex } = playerRef(id)
@@ -184,7 +186,7 @@ export function PlayerTokens() {
 
   const onPointerOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation()
-    if (!live.drag) setCursor(useUiStore.getState().cameraMode === 'edit' ? 'grab' : 'pointer')
+    if (!live.drag) setCursor(canDragSlots() ? 'grab' : 'pointer')
   }
   const onPointerOut = () => {
     if (!live.drag) setCursor('')

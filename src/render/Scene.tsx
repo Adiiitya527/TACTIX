@@ -1,8 +1,11 @@
 import { Canvas } from '@react-three/fiber'
 import { useUiStore } from '../state/uiStore'
+import { Ball } from './ball/Ball'
 import { CameraRig } from './cameras/CameraRig'
+import { ShapeOverlays } from './overlays/ShapeOverlays'
 import { Pitch } from './pitch/Pitch'
 import { PlayerTokens } from './players/PlayerTokens'
+import { SimDriver } from './sim/SimDriver'
 
 /**
  * The 3D view. No post-processing and no shadow maps (ARCHITECTURE.md §6):
@@ -21,9 +24,13 @@ export function Scene() {
     >
       <hemisphereLight args={['#ffffff', '#3a4a3e', 1.6]} />
       <directionalLight position={[-30, 60, 40]} intensity={1.6} />
+      {/* SimDriver first: its useFrame writes the live positions the others read this frame. */}
+      <SimDriver />
       <CameraRig />
       <Pitch />
+      <ShapeOverlays />
       <PlayerTokens />
+      <Ball />
     </Canvas>
   )
 }

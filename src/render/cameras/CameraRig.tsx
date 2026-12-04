@@ -151,6 +151,8 @@ export function CameraRig() {
   return (
     <OrbitControls
       ref={controlsRef}
+      // Registers as state.controls so the ball drag can pause orbiting.
+      makeDefault
       camera={persp}
       enabled={orbitEnabled}
       enableDamping
