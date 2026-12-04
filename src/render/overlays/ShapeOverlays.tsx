@@ -1,12 +1,13 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { BufferAttribute, BufferGeometry, DoubleSide, MeshBasicMaterial } from 'three'
+import { DoubleSide, MeshBasicMaterial } from 'three'
 import { PLAYERS_PER_TEAM, TEAM_SIDES, type TeamSide, type Vec2 } from '../../engine'
 import { useTacticStore } from '../../state/tacticStore'
 import { useUiStore } from '../../state/uiStore'
 import { buildRibbons } from '../pitch/markings'
 import { livePosition } from '../players/liveTokens'
 import { simHost } from '../sim/simHost'
+import { DynamicGeometry } from './dynamicGeometry'
 import { convexFill, teamHull, teamLinePolylines } from './shapeGeometry'
 
 // Just above the pitch markings (1.5 cm), below the token shadows.
@@ -14,37 +15,6 @@ const FILL_HEIGHT = 0.017
 const LINE_HEIGHT = 0.019
 const LINE_WIDTH = 0.35
 const HULL_EDGE_WIDTH = 0.2
-
-/** Fixed-capacity geometry: rewriting in place avoids leaking a GPU buffer per frame. */
-class DynamicGeometry {
-  readonly geometry = new BufferGeometry()
-  private readonly pos: BufferAttribute
-  private readonly idx: BufferAttribute
-
-  constructor(maxVertices: number, maxIndices: number) {
-    this.pos = new BufferAttribute(new Float32Array(maxVertices * 3), 3)
-    this.idx = new BufferAttribute(new Uint32Array(maxIndices), 1)
-    this.geometry.setAttribute('position', this.pos)
-    this.geometry.setIndex(this.idx)
-    this.geometry.setDrawRange(0, 0)
-  }
-
-  write(positions: Float32Array, indices: Uint32Array): void {
-    const posArr = this.pos.array as Float32Array
-    const idxArr = this.idx.array as Uint32Array
-    if (positions.length > posArr.length || indices.length > idxArr.length) throw new RangeError('overlay geometry over capacity')
-    posArr.set(positions)
-    idxArr.set(indices)
-    this.pos.needsUpdate = true
-    this.idx.needsUpdate = true
-    this.geometry.setDrawRange(0, indices.length)
-    this.geometry.computeBoundingSphere()
-  }
-
-  clear(): void {
-    this.geometry.setDrawRange(0, 0)
-  }
-}
 
 // Capacity for 10 outfield players: ribbons use 2 vertices per point, 6 indices per segment.
 const OUTFIELD = PLAYERS_PER_TEAM - 1

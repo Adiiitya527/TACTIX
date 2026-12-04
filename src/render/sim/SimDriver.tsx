@@ -1,41 +1,41 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect } from 'react'
-import { wrapAngle, type StepInput } from '../../engine'
+import { wrapAngle } from '../../engine'
 import { usePlaybackStore } from '../../state/playbackStore'
 import { useTacticStore } from '../../state/tacticStore'
 import { markLiveDirty } from '../players/liveTokens'
-import { publishPhase, simHost, startSim, stopSim } from './simHost'
+import { currentInput, publishStatus, simHost, startSim, stopSim } from './simHost'
 
 /** Longest frame we feed the runner; longer stalls just pause the sim. */
 const MAX_FRAME_SECONDS = 0.25
 
 /**
- * Runs the fixed-timestep engine in scrub mode and writes the interpolated
- * snapshot into the live tokens every frame. Must be mounted BEFORE the
- * components that read the live tokens, so their useFrame sees this frame's
- * positions (R3F runs subscribers in mount order).
+ * Runs the fixed-timestep engine in scrub and simulate mode and writes the
+ * interpolated snapshot into the live tokens and ball every frame. Must be
+ * mounted BEFORE the components that read them, so their useFrame sees this
+ * frame's positions (R3F runs subscribers in mount order).
  */
 export function SimDriver() {
   const mode = usePlaybackStore((s) => s.mode)
+  // The seed only matters to a simulation; changing it restarts the match.
+  const seedKey = usePlaybackStore((s) => (s.mode === 'simulate' ? s.seed : null))
 
   useEffect(() => {
-    if (mode !== 'scrub') return
+    if (mode === 'edit') return
     const { home, away } = useTacticStore.getState().teams
-    startSim(home, away)
+    startSim(home, away, usePlaybackStore.getState().seed)
     return stopSim
-  }, [mode])
+  }, [mode, seedKey])
 
   useFrame((_, delta) => {
     const runner = simHost.runner
     if (!runner) return
+    const { mode: m, playing, speed } = usePlaybackStore.getState()
+    // Scrub mode always runs (players must follow the dragged ball); simulate obeys play/pause.
+    const rate = m === 'simulate' ? (playing ? speed : 0) : 1
     // Tactic edits apply live: the next tick reads the current store state.
-    const input: StepInput = {
-      tactics: useTacticStore.getState().teams,
-      possession: usePlaybackStore.getState().possession,
-      ball: simHost.ball,
-    }
-    const steps = runner.advance(Math.min(delta, MAX_FRAME_SECONDS), 1, input)
-    if (steps > 0) publishPhase(runner.current.phase)
+    const steps = runner.advance(Math.min(delta, MAX_FRAME_SECONDS), rate, currentInput())
+    if (steps > 0) publishStatus(runner.current)
 
     // Interpolate between the last two ticks (invariant 3).
     const a = runner.alpha
@@ -49,6 +49,10 @@ export function SimDriver() {
       const q = prev.players[i]?.facing ?? p.facing
       return q + wrapAngle(p.facing - q) * a
     })
+    // In scrub mode the ball follows the pointer directly (no one-tick lag).
+    const pb = prev.ball.pos
+    const cb = current.ball.pos
+    simHost.liveBall = m === 'simulate' ? { x: pb.x + (cb.x - pb.x) * a, y: pb.y + (cb.y - pb.y) * a } : simHost.ball
     markLiveDirty(live)
   })
 

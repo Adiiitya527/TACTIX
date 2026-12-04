@@ -22,9 +22,10 @@ function isControls(c: unknown): c is ControlsLike {
 }
 
 /**
- * The ball in scrub mode (M3): drag it anywhere on the pitch and the engine
- * re-positions both teams. Its position lives in `simHost.ball`, not in React
- * state. Orbit controls (registered with `makeDefault`) are paused during the drag.
+ * The ball. Scrub mode (M3): drag it anywhere and the engine re-positions both
+ * teams; orbit controls (registered with `makeDefault`) pause during the drag.
+ * Simulate mode (M4): the engine moves it and it cannot be dragged.
+ * Its position lives in `simHost`, never in React state.
  */
 export function Ball() {
   const mode = usePlaybackStore((s) => s.mode)
@@ -54,11 +55,11 @@ export function Ball() {
 
   useFrame(() => {
     const g = ref.current
-    if (g) g.position.set(...toScene(simHost.ball))
+    if (g) g.position.set(...toScene(simHost.liveBall))
   })
 
   const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
-    if (e.button !== 0) return
+    if (e.button !== 0 || usePlaybackStore.getState().mode !== 'scrub') return
     e.stopPropagation()
     const controls = get().controls
     const wasEnabled = isControls(controls) ? controls.enabled : false
@@ -67,7 +68,10 @@ export function Ball() {
 
     const onMove = (ev: PointerEvent) => {
       const ground = groundAt(ev.clientX, ev.clientY)
-      if (ground) simHost.ball = clampToPitch(ground)
+      if (ground) {
+        simHost.ball = clampToPitch(ground)
+        simHost.liveBall = simHost.ball
+      }
     }
     const onUp = () => {
       window.removeEventListener('pointermove', onMove)
@@ -81,7 +85,7 @@ export function Ball() {
     window.addEventListener('pointercancel', onUp)
   }
 
-  if (mode !== 'scrub') return null
+  if (mode === 'edit') return null
   return (
     <group ref={ref}>
       <mesh geometry={assets.shadow} material={assets.shadowMat} position={[0, 0.03, 0]} renderOrder={1} />
@@ -92,6 +96,7 @@ export function Ball() {
         position={[0, BALL_RADIUS, 0]}
         onPointerDown={onPointerDown}
         onPointerOver={(e) => {
+          if (mode !== 'scrub') return
           e.stopPropagation()
           gl.domElement.style.cursor = 'grab'
         }}

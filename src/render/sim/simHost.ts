@@ -1,56 +1,109 @@
-import { createInitialSnapshot, FixedStepRunner, type Snapshot, type TeamTactic, type Vec2 } from '../../engine'
+import {
+  createInitialSnapshot,
+  FixedStepRunner,
+  type SimEvent,
+  type Snapshot,
+  type StepInput,
+  type TeamSide,
+  type TeamTactic,
+  type Vec2,
+  TICK_DT,
+} from '../../engine'
+import { usePlaybackStore } from '../../state/playbackStore'
+import { useTacticStore } from '../../state/tacticStore'
 import { createLiveTokens, type LiveTokens } from '../players/liveTokens'
-
-export type PhaseView = Snapshot['phase']
 
 /**
  * Render-side owner of the running simulation (ARCHITECTURE.md §4): a module
  * singleton, so per-tick data never passes through React or Zustand
- * (invariant 4). React subscribes only to the low-frequency phase label.
+ * (invariant 4). React subscribes only to the low-frequency status below.
  */
 export const simHost: {
   readonly live: LiveTokens
   runner: FixedStepRunner | null
-  /** Ball position (world) while scrubbing; written directly by the ball drag. */
+  /** Scrub mode: ball position (world) set by the user's drag. */
   ball: Vec2
+  /** Where the ball is drawn this frame (interpolated in simulate mode). */
+  liveBall: Vec2
 } = {
   live: createLiveTokens(),
   runner: null,
   ball: { x: 0, y: 0 },
+  liveBall: { x: 0, y: 0 },
 }
 
-export function startSim(home: TeamTactic, away: TeamTactic): void {
-  simHost.runner = new FixedStepRunner(createInitialSnapshot(home, away))
-  publishPhase(simHost.runner.current.phase)
+export function startSim(home: TeamTactic, away: TeamTactic, seed: number): void {
+  simHost.runner = new FixedStepRunner(createInitialSnapshot(home, away, seed))
+  publishStatus(simHost.runner.current)
 }
 
 export function stopSim(): void {
   simHost.runner = null
-  publishPhase(null)
+  publishStatus(null)
 }
 
-/** Back to base slots and the ball on the centre spot. */
-export function resetSim(home: TeamTactic, away: TeamTactic): void {
+/** Back to base slots: scrub puts the ball on the centre spot, simulate restarts the match with the current seed. */
+export function resetSim(): void {
+  const { home, away } = useTacticStore.getState().teams
   simHost.ball = { x: 0, y: 0 }
-  startSim(home, away)
+  simHost.liveBall = { x: 0, y: 0 }
+  startSim(home, away, usePlaybackStore.getState().seed)
 }
 
-// --- Phase label, for useSyncExternalStore ---------------------------------
+/** The step input for this frame, read from the stores without subscribing. */
+export function currentInput(): StepInput {
+  const { mode, possession } = usePlaybackStore.getState()
+  return {
+    tactics: useTacticStore.getState().teams,
+    control: mode === 'simulate' ? { kind: 'simulate' } : { kind: 'scrub', possession, ball: simHost.ball },
+  }
+}
 
-let phase: PhaseView | null = null
+/** One tick while paused (the Step button). */
+export function stepSim(): void {
+  const r = simHost.runner
+  if (!r) return
+  r.stepOnce(currentInput())
+  publishStatus(r.current)
+}
+
+// --- Status for React (useSyncExternalStore) -------------------------------
+
+export interface SimStatus {
+  readonly phase: Snapshot['phase']
+  readonly possession: TeamSide
+  readonly lastEvent: SimEvent | null
+  readonly tick: number
+}
+
+let status: SimStatus | null = null
 const listeners = new Set<() => void>()
 
-export function publishPhase(next: PhaseView | null): void {
-  if (next?.home === phase?.home && next?.away === phase?.away) return
-  phase = next
+/**
+ * Publishes only when something React shows has changed (phase, possession,
+ * event, or the clock to the second), so the UI re-renders a few times per
+ * second at most, never per frame.
+ */
+export function publishStatus(s: Snapshot | null): void {
+  const next: SimStatus | null = s && { phase: s.phase, possession: s.possession, lastEvent: s.lastEvent, tick: s.tick }
+  const same =
+    next !== null &&
+    status !== null &&
+    next.phase.home === status.phase.home &&
+    next.phase.away === status.phase.away &&
+    next.possession === status.possession &&
+    next.lastEvent === status.lastEvent &&
+    Math.floor(next.tick * TICK_DT) === Math.floor(status.tick * TICK_DT)
+  if (same || (next === null && status === null)) return
+  status = next
   for (const l of listeners) l()
 }
 
-export function subscribePhase(listener: () => void): () => void {
+export function subscribeStatus(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
-export function getPhase(): PhaseView | null {
-  return phase
+export function getStatus(): SimStatus | null {
+  return status
 }
