@@ -1,18 +1,19 @@
 import { Scene } from '../render/Scene'
 import { useUiStore } from '../state/uiStore'
 import { InspectorPanel } from '../ui/inspector/InspectorPanel'
+import { SavedTacticsPanel } from '../ui/panels/SavedTacticsPanel'
 import { TeamPanel } from '../ui/panels/TeamPanel'
 import { PlaybackBar } from '../ui/timeline/PlaybackBar'
-import { useCameraHotkey } from '../ui/useCameraHotkey'
+import { useGlobalHotkeys } from '../ui/useGlobalHotkeys'
 
 /** Layout shell: left panel | pitch (+ bottom bar) | right inspector. */
 export function App() {
-  useCameraHotkey()
+  useGlobalHotkeys()
   const cameraMode = useUiStore((s) => s.cameraMode)
 
   return (
     <div className="grid h-full grid-cols-[288px_minmax(0,1fr)_300px] grid-rows-[minmax(0,1fr)_52px]">
-      <aside aria-label="Tactic" className="row-span-2 flex flex-col gap-4 overflow-y-auto border-r border-line bg-surface p-4">
+      <aside aria-label="Tactic" className="row-span-2 flex flex-col gap-4 overflow-y-auto border-r border-line bg-surface p-4 [scrollbar-gutter:stable]">
         <header className="px-1 pb-2 pt-1">
           <h1 className="text-lg font-bold tracking-[0.2em]">
             TACTI<span className="text-accent">X</span>
@@ -21,12 +22,13 @@ export function App() {
         </header>
         <TeamPanel side="home" />
         <TeamPanel side="away" />
+        <SavedTacticsPanel />
       </aside>
 
       <main className="relative min-h-0 min-w-0">
         <Scene />
         <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-line/70 bg-canvas/70 px-2.5 py-1.5 text-[11px] text-muted backdrop-blur-sm">
-          {cameraMode === 'edit' ? 'Edit view · top-down' : 'Tactical view · drag to orbit, scroll to zoom, right-drag to pan'}
+          {cameraMode === 'edit' ? 'Edit view · click to select, drag to move a base slot' : 'Tactical view · click to select · drag to orbit, scroll to zoom, right-drag to pan'}
         </div>
       </main>
 
