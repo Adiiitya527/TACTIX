@@ -46,26 +46,28 @@ src/
       constraints.ts        max depth (OOP), offside (IP), bounds, min spacing
       pipeline.ts           computeTeamTargets(ctx) → { target, contributions[] }[] (team frame)
     behaviour/
+      passing.ts            pass options: race → p, xT value, risk, score; seeded softmax choice; hold time
+      possession.ts         ball state machine (controlled / inFlight / loose / outOfPlay) + ball behaviours
       pressing.ts           triggers + assignment (Hungarian)
-      passing.ts            pass scoring
       transitions.ts        counter-press / counter-attack windows
     kinematics/
       steering.ts           arrive steering with pace-derived limits
-      ball.ts               controlled / in-flight / loose ball motion
-      interception.ts       time-to-reach race along a pass path
+      ball.ts               ground-ball kinematics (launch speed, rolling, time to roll)
+      interception.ts       time-to-reach and the race along a pass path (with the receiver)
     analysis/
       spaceControl.ts       Voronoi (later: time-to-reach pitch control)
       metrics.ts            width, depth, hull, line heights
+      xt.ts                 12 × 8 expected-threat-style surface (hand-made, D-037)
     sim/
       rng.ts                mulberry32 seeded PRNG
       initial.ts            snapshot with everyone on his base slot
-      step.ts               step(snapshot, input, dt) → next snapshot (input: tactics, possession, ball)
+      step.ts               step(snapshot, input, dt) → next snapshot (input: tactics + scrub or simulate control)
       runner.ts             FixedStepRunner (accumulator, prev/current, alpha) + runSim
     index.ts                public engine API
   state/
     tacticStore.ts          teams, formations, roles, params, slot overrides
     uiStore.ts              selection, camera mode, overlay toggles
-    playbackStore.ts        mode (edit/scrub; simulate in M4), scrub possession; later playing, speed, seed
+    playbackStore.ts        mode (edit/scrub/simulate), scrub possession, playing, speed, seed
   render/
     coords.ts               toScene(v: Vec2): [x, y, z]  ← the ONLY engine→scene mapping
     Scene.tsx               Canvas, lights, SimDriver, camera rig, pitch, overlays, tokens, ball
@@ -75,12 +77,12 @@ src/
     pitch/                  Pitch.tsx, markings (geometry), stripes material
     players/                PlayerTokens.tsx (instanced), SelectionRing.tsx, liveTokens.ts (render-local per-frame state)
     ball/                   Ball.tsx (scrub mode, draggable)
-    overlays/               ShapeOverlays (lines, hull); later Voronoi, PassLanes, PressArrows, WhyArrows
+    overlays/               ShapeOverlays (lines, hull), PassLanes; later Voronoi, PressArrows, WhyArrows
     interaction/            drag maths, useGroundPicker (pointer → ground raycast)
   ui/
     panels/                 TeamPanel, FormationPicker, TeamParamsPanel
     inspector/              PlayerInspector, WhyBreakdown, AssumptionsPanel
-    timeline/               PlaybackControls, PhaseIndicator
+    timeline/               PlaybackBar (mode, transport, seed, overlays), SimStatus (canvas pill), eventText
     components/             shared UI primitives
   persistence/
     schema.ts               zod schema for SavedTactic (versioned)
@@ -119,7 +121,8 @@ render (useFrame, every display frame):
 - Zustand holds configuration. The runner is created when scrub mode starts and dropped when it ends. Tactic edits while scrubbing are NOT a reset: each tick reads the current tactic, so players walk to their new targets (D-031).
 - In **scrub mode**, the ball position comes from the user's drag and possession from a toggle (D-029). Only the positioning pipeline runs (no behaviour/passing). Players still use steering, so movement stays smooth.
 - Opponent-dependent rules (offside line, opponent lines) read the opponents' positions from the previous tick, so both teams are computed from the same state and the result does not depend on update order (D-030).
-- React learns about the sim only through the phase label (`useSyncExternalStore` on `simHost`), which changes a few times per scrub, not per frame.
+- In **simulate mode** the engine owns ball and possession; play/pause and speed scale the runner's time, Step runs exactly one tick. The seed lives in the snapshot's RNG state, so a match is reproducible from (tactics, seed).
+- React learns about the sim only through a small status object (phase, possession, last event, clock to the second) via `useSyncExternalStore` on `simHost`. It changes a few times per second at most, never per frame.
 
 ## 5. State ownership
 

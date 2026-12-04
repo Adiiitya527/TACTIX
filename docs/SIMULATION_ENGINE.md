@@ -79,12 +79,16 @@ LOOSE:     decelerates; nearest player from each team races for it
 ```
 Aerial passes are out of MVP scope.
 
+**As implemented in M4** (`kinematics/ball.ts`, `behaviour/possession.ts`): the controlled ball sits 0.6 m in front of the carrier. Constant rolling deceleration 1.8 m/s²; passes arrive at 7–11 m/s depending on the passer (D-042), capped at 24 m/s. A pass nobody reaches goes LOOSE 3 m past its target; the nearest player of each team (by time to reach) chases it. A ball crossing a line becomes OUT OF PLAY and the other team restarts (D-038). Control: whoever gets within 1 m of the ball's path first in a tick takes it; the intended receiver wins a same-tick tie (D-036).
+
 ## 5. Interception race (analytic)
 For a pass from P to R, sample points `p_k` along the path, with ball arrival times `tb_k`. For each opponent `o`:
 ```
 to_k = REACTION_DELAY + timeToReach(o, p_k)      // simple: dist / maxSpeed(o), plus turn penalty later
 ```
 The pass is intercepted at the first `k` where `min_o(to_k) < tb_k − MARGIN`. Success probability is a logistic of the best (smallest) margin: `p = σ((min_k(to_k − tb_k)) / SCALE)`.
+
+**As implemented in M4** (`kinematics/interception.ts`): `timeToReach` accelerates from rest to top speed (pace-derived) and stops 1 m short (control reach); reaction delay 0.25 s; SCALE 0.25 s. The receiver also races (no reaction delay): sampling stops at the first point he reaches before the ball (the meet point), so opponents can only intercept before it. The race is an estimate for decisions and the overlay; the outcome is decided by the simulated ball (D-036).
 
 ## 6. Pass decision
 ```
@@ -97,6 +101,8 @@ choose argmax(score)  (ties: lowest player id)
 optional: softmax(score / temperature) sampled with seeded RNG
 ```
 Decision timing: the carrier holds the ball for `HOLD_TICKS` scaled by space around him, then passes.
+
+**As implemented in M4** (`behaviour/passing.ts`): risk is `(1 − p) · weight · (xT(here) + opponent xT(here))`, which extends the formula above (D-041). Offside receivers and passes under 5 m or over 45 m are excluded (D-040). The choice is a softmax over scores with temperature from the passer's passing attribute, sampled with the seeded RNG. Hold time is 0.6–2.2 s by distance to the nearest opponent (shorter for direct teams); if the best option has p < 0.6 the carrier waits and re-looks, up to 4 s. While holding he carries the ball forward if nobody is within 10 m, otherwise he shields it.
 xT: coarse 12×8 grid of values (expected-threat concept from public football analytics). Document where the values come from when added.
 
 ## 7. Pressing

@@ -1,13 +1,27 @@
 # TACTIX — Progress
 
-_Last updated: 2026-12-04 (M3)_
+_Last updated: 2026-12-04 (M4)_
 
 ## Current status
-**Milestone 3 complete** (pending Aditya's visual sign-off; commits are made by Aditya). The positioning engine runs: in Scrub mode the user drags the ball, picks the team in possession, and both teams reposition from the rules, with smooth steering and line/hull overlays.
+**Milestone 4 complete** (pending Aditya's visual sign-off; commits are made by Aditya). Simulate mode plays on its own: the carrier scores his passing options (interception race → p, xT, lines broken, risk), picks one with the seeded RNG, and the ball really travels; it can be received, intercepted, run loose or go out of play. Play/pause/step/speed/seed controls and a passing-lanes overlay are in.
 
-**Next: Milestone 4 — Ball, passing, interceptions** (see ROADMAP.md). Not started; awaiting approval.
+**Next: Milestone 5 — Pressing & transitions** (see ROADMAP.md). Not started; awaiting approval.
 
 ## Milestone log
+
+### M4 — Ball, passing, interceptions ✅ (2026-12-04)
+- Engine:
+  - `kinematics/ball.ts`: constant-deceleration ground ball (launch speed for a target arrival speed, rolling, time to roll).
+  - `kinematics/interception.ts`: time to reach (accelerate then cruise) and the analytic race along a pass, including the receiver meeting the ball (D-036).
+  - `analysis/xt.ts`: hand-made 12 × 8 xT-style surface, labelled as such (D-037).
+  - `behaviour/passing.ts`: option scoring (p, xT, progression, lines broken, risk), offside exclusion, seeded softmax choice, hold time (D-040–D-042).
+  - `behaviour/possession.ts`: the ball state machine (controlled → in flight → received / intercepted / loose; out of play → restart) and ball behaviours (receiver meets the pass, threatened defender attacks the lane, loose-ball chasers, restart taker, carrier carries or shields), recorded as `behaviour` contributions.
+  - `sim/step.ts` takes a scrub or simulate control; the snapshot now carries possession, pass, decision tick, pass options, last event and the RNG state. `FixedStepRunner.stepOnce`.
+- Render/UI: Edit | Scrub | Simulate modes; Play/Pause (Space), Step, speed 0.25–4×, seed field, Reset; passing-lanes overlay coloured by p (also in scrub, from the player nearest the ball); canvas status pill with clock, possession, phases and the last ball event in words.
+- Tuning (all in `config.ts`): over 5 seeds × 2 min, chosen passes average p ≈ 0.87 and 70–90 % are completed; no stuck states over 10 simulated minutes on 5 seeds × 3 formation pairings.
+- Tests: 273 passing (57 new: ball kinematics, race, xT, pass scoring and choice, ball state machine, behaviours, simulate scenarios incl. same-seed determinism after 1 minute, event text).
+- Verified in headless Chrome over CDP, 13 scripted checks: simulate runs at 20 Hz, status pill text, pass options present, pause freezes, Step = exactly one tick, Space toggles, 4× ≈ 79 ticks/s, same seed → identical match after 600 ticks in the browser, different seed differs, scrub still works, edit hides status. Screenshots reviewed (lanes colouring, pass in flight).
+
 
 ### M3 — Positioning engine + shape scrubber ✅ (2026-12-04)
 - Engine:
@@ -56,9 +70,14 @@ _Last updated: 2026-12-04 (M3)_
 - Stack verified to install/build/test together (D-010)
 
 ## Open questions
-- D-028 (2-3-5 for reference situation 1) and D-029 (separate scrub mode with possession toggle) were chosen by Claude without a confirmed answer. Please confirm or redirect.
+- Chosen by Claude without a confirmed answer: D-028 (2-3-5 ref situation), D-029 (scrub mode + possession toggle), D-035 (simulate starts with the home GK), D-036 (physical pass outcomes with receiver meet point), D-041 (turnover cost and patience). Please confirm or redirect.
 
 ## Known issues / follow-ups
+- No tackles, shots or goals (D-039, PRD scope): a team can keep the ball for long spells (one seed had home at 99 % possession over 2 min). M5 pressing should fix the balance.
+- The race assumes players start from rest; estimate vs outcome still differ (some p ≈ 0.9 passes get cut out). Good enough for decisions; revisit with velocity-aware time-to-reach if it matters.
+- Restarts are generic (D-038): no throw-in/corner/goal-kick shapes.
+- Players may overrun a touchline by up to ~1 m while braking after a ball on the line (allowed, tested ≤ 2 m).
+- Changing the seed while paused restarts the match and resumes nothing; press Play.
 - Shape tuning:
   - In build-up the team is very long in possession: about 40 m between the second line and the front five in reference situation 1, because compactness applies only out of possession.
   - A default box-to-box 8 can end up alone between the lines.
@@ -72,7 +91,7 @@ _Last updated: 2026-12-04 (M3)_
 - Not automated: clicking a token in the tactical view (perspective picking); check by hand.
 - Edit camera still has no pan/zoom, so precise drags on small laptop screens are coarse.
 - Loading a save replaces the current setup without an undo.
-- Production bundle is ~1.3 MB minified (three + drei); consider code-splitting the 3D view in M6.
+- Production bundle is ~1.32 MB minified (three + drei); consider code-splitting the 3D view in M6.
 - `THREE.Clock` deprecation warning in the console comes from R3F 9 internals, not our code.
 - On narrow viewports the tactical camera clips the near touchline corners by ~1 m; zoom out with the wheel.
 - Numbers lie flat on tokens, so they foreshorten in the tactical view. Billboarded numbers could come with M6 polish.
