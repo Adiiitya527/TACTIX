@@ -1,4 +1,5 @@
 import { Scene } from '../render/Scene'
+import { usePlaybackStore } from '../state/playbackStore'
 import { useUiStore } from '../state/uiStore'
 import { InspectorPanel } from '../ui/inspector/InspectorPanel'
 import { SavedTacticsPanel } from '../ui/panels/SavedTacticsPanel'
@@ -10,6 +11,13 @@ import { useGlobalHotkeys } from '../ui/useGlobalHotkeys'
 export function App() {
   useGlobalHotkeys()
   const cameraMode = useUiStore((s) => s.cameraMode)
+  const playbackMode = usePlaybackStore((s) => s.mode)
+  const hint =
+    playbackMode === 'scrub'
+      ? 'Scrub · drag the ball; choose who has it below. Both teams reposition from the rules.'
+      : cameraMode === 'edit'
+        ? 'Edit view · click to select, drag to move a base slot'
+        : 'Tactical view · click to select · drag to orbit, scroll to zoom, right-drag to pan'
 
   return (
     <div className="grid h-full grid-cols-[288px_minmax(0,1fr)_300px] grid-rows-[minmax(0,1fr)_52px]">
@@ -28,7 +36,7 @@ export function App() {
       <main className="relative min-h-0 min-w-0">
         <Scene />
         <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-line/70 bg-canvas/70 px-2.5 py-1.5 text-[11px] text-muted backdrop-blur-sm">
-          {cameraMode === 'edit' ? 'Edit view · click to select, drag to move a base slot' : 'Tactical view · click to select · drag to orbit, scroll to zoom, right-drag to pan'}
+          {hint}
         </div>
       </main>
 
