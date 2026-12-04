@@ -31,6 +31,8 @@ export interface TeamContext {
   readonly ball: Vec2
   readonly block: BlockShape
   readonly opponents: OpponentView
+  /** How far the line stepped up for a press this tick (0 when not pressing). */
+  readonly lineStepUp: number
 }
 
 // ASSUMPTION: with a single opponent line, their "midfield" is 12 m ahead of it.

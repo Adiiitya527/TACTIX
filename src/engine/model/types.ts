@@ -178,6 +178,40 @@ export interface PassState {
   readonly meetPoint: Vec2
 }
 
+/** Why a team is pressing (SIMULATION_ENGINE.md §7, §8). */
+export type PressTrigger = 'backPass' | 'toFullBack' | 'facingOwnGoal' | 'touchline' | 'counterPress'
+
+/** A triggered press by the team out of possession. Without one, a single player contains the ball. */
+export interface PressState {
+  /** The pressing team. */
+  readonly side: TeamSide
+  readonly trigger: PressTrigger
+  readonly sinceTick: number
+  readonly untilTick: number
+}
+
+/** One presser's job this tick (world frame), from the Hungarian assignment. */
+export interface PressAssignment {
+  readonly presserId: number
+  /** The opponent he presses: the carrier, or a passing option whose lane he blocks. */
+  readonly targetId: number
+  readonly kind: 'carrier' | 'lane'
+  readonly point: Vec2
+}
+
+/** A presser in contact with the carrier; a challenge comes after CONFIG.tackle.contactTime. */
+export interface Contact {
+  readonly presserId: number
+  readonly carrierId: number
+  readonly sinceTick: number
+}
+
+/** Possession won in open play (interception, tackle, loose ball); opens the transition windows (§8). */
+export interface Turnover {
+  readonly tick: number
+  readonly winner: TeamSide
+}
+
 /** Something that happened to the ball; the latest one is kept for the UI. */
 export type SimEvent =
   | { readonly kind: 'pass'; readonly tick: number; readonly passerId: number; readonly receiverId: number; readonly p: number; readonly rank: number; readonly optionCount: number }
@@ -187,6 +221,8 @@ export type SimEvent =
   | { readonly kind: 'recovered'; readonly tick: number; readonly playerId: number }
   | { readonly kind: 'outOfPlay'; readonly tick: number; readonly restartFor: TeamSide }
   | { readonly kind: 'restart'; readonly tick: number; readonly playerId: number }
+  | { readonly kind: 'tackled'; readonly tick: number; readonly playerId: number; readonly carrierId: number }
+  | { readonly kind: 'evaded'; readonly tick: number; readonly playerId: number; readonly presserId: number }
 
 /** Immutable world state at one tick. */
 export interface Snapshot {
@@ -205,6 +241,13 @@ export interface Snapshot {
   /** The carrier's scored options this tick, best first (passing-lanes overlay). */
   readonly passOptions: readonly PassOption[]
   readonly lastEvent: SimEvent | null
-  /** Seeded PRNG state (invariant 2); only pass choice draws from it. */
+  /** Seeded PRNG state (invariant 2); pass choice and tackle outcomes draw from it. */
   readonly rng: RngState
+  /** Triggered press in progress, if any (M5). */
+  readonly press: PressState | null
+  readonly pressAssignments: readonly PressAssignment[]
+  readonly contact: Contact | null
+  /** Players who cannot press until the given tick (beaten in a challenge, or just dispossessed). */
+  readonly beaten: readonly { readonly id: number; readonly untilTick: number }[]
+  readonly turnover: Turnover | null
 }

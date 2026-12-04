@@ -149,13 +149,27 @@ export interface BallUpdate {
   readonly rng: RngState
 }
 
+/** The ball is now at player `id`'s feet (reception, interception, tackle, restart). */
+export function giveBall(players: readonly PlayerState[], id: number, tactics: Tactics, tick: number, event: SimEvent, rng: RngState): BallUpdate {
+  const carrier = players[id] as PlayerState
+  return {
+    ball: { pos: dribbleSpot(carrier), vel: carrier.vel, mode: 'controlled', carrierId: id },
+    possession: sideOfId(id),
+    pass: null,
+    decisionTick: tick + decisionDelayTicks(players, id, tactics),
+    passOptions: [],
+    lastEvent: event,
+    rng,
+  }
+}
+
 /**
  * The ball state machine for one tick (simulate mode), AFTER players moved.
  *   controlled → (decision) → inFlight → controlled (received / intercepted)
  *                                      → loose (missed) → controlled (recovered)
  *   inFlight | loose → outOfPlay (crossed a line) → controlled (restart)
  * Outcomes are physical: whoever gets within control range of the ball first
- * takes it (D-036). Possession only changes through the ball (no tackles, D-039).
+ * takes it (D-036). Tackles are resolved separately (behaviour/pressing.ts, M5).
  * @param offsideLimitX per team, in that team's frame
  */
 export function updateBall(
@@ -169,18 +183,7 @@ export function updateBall(
   const { ball, possession, rng, lastEvent } = s
   const keep: BallUpdate = { ball, possession, pass: s.pass, decisionTick: s.decisionTick, passOptions: [], lastEvent, rng }
 
-  const takeBall = (id: number, event: SimEvent): BallUpdate => {
-    const carrier = players[id] as PlayerState
-    return {
-      ball: { pos: dribbleSpot(carrier), vel: carrier.vel, mode: 'controlled', carrierId: id },
-      possession: sideOfId(id),
-      pass: null,
-      decisionTick: tick + decisionDelayTicks(players, id, tactics),
-      passOptions: [],
-      lastEvent: event,
-      rng,
-    }
-  }
+  const takeBall = (id: number, event: SimEvent): BallUpdate => giveBall(players, id, tactics, tick, event, rng)
 
   if (ball.mode === 'controlled' && ball.carrierId !== null) {
     const carrierId = ball.carrierId
@@ -190,11 +193,15 @@ export function updateBall(
     const at = dribbleSpot(carrier)
     const options = evaluatePassOptions({ side, carrierId, ball: at, players, tactics, offsideLimitX: offsideLimitX[side] })
     const held: BallUpdate = { ...keep, ball: { pos: at, vel: carrier.vel, mode: 'controlled', carrierId }, passOptions: options }
-    if (tick < s.decisionTick) return held
-
-    // Patience (decision timing): with nothing safe on, look again shortly, up to maxHold after getting the ball.
     const cp = CONFIG.passing
     const since = lastEvent && lastEvent.kind !== 'pass' ? lastEvent.tick : 0
+    // Under pressure the carrier decides sooner (D-048). If nothing is safe he
+    // still shields and waits; the presser's challenge then decides (D-043).
+    const pressured = nearestDistance(players, opponentOf(side), carrier.pos) < cp.pressureRadius
+    const decideAt = pressured ? Math.min(s.decisionTick, since + Math.round(cp.underPressureHold * CONFIG.tickHz)) : s.decisionTick
+    if (tick < decideAt) return held
+
+    // Patience (decision timing): with nothing safe on, look again shortly, up to maxHold after getting the ball.
     const best = options[0]
     if ((!best || best.p < cp.patienceP) && tick < since + Math.round(cp.maxHold * CONFIG.tickHz)) {
       return { ...held, decisionTick: tick + cp.retryTicks }

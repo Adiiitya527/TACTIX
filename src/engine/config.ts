@@ -138,6 +138,8 @@ export const CONFIG = {
     sampleDt: 0.05,
     /** p = σ(margin / scale): seconds of margin for p to move from 0.5 to 0.73. */
     marginScale: 0.25,
+    /** Within this many metres beyond reach of the ball's path an opponent is already in the duel: his reaction delay scales down to 0 (M5). */
+    duelDistance: 2,
   },
 
   passing: {
@@ -174,6 +176,64 @@ export const CONFIG = {
     carryStep: 5,
     /** Carrying speed relative to top speed. */
     carrySpeedFactor: 0.7,
+    /** An opponent this close means pressure: decide within underPressureHold s, no waiting for a safer option. */
+    pressureRadius: 3,
+    underPressureHold: 0.3,
+  },
+
+  pressing: {
+    /** Pressers: 1 by default; on a trigger lerp(min, max, pressingIntensity), rounded; more when counter-pressing. */
+    triggeredMin: 1,
+    triggeredMax: 4,
+    counterMin: 1,
+    counterMax: 5,
+    /** Teams below this intensity never act on triggers (they only contain the ball). */
+    minIntensityForTriggers: 0.15,
+    /** How close the carrier's presser gets: lerp(far, close, intensity). Far = contain, close = challenge. */
+    approachFar: 4,
+    approachClose: 1,
+    /** Presser approaches from between the carrier and goal (weight) and the carrier's best pass (1 − weight). */
+    goalSideWeight: 0.6,
+    /** A lane presser stands this far from the receiver, on the line to the carrier (cover shadow). */
+    laneCoverDistance: 3,
+    /** How long a triggered press lasts unless a new trigger refreshes it (s). */
+    window: 3.5,
+    /** Defensive line steps up by stepUp · intensity while pressing (m). */
+    lineStepUp: 6,
+    /** Hungarian cost bonus for keeping last tick's assignment (s): stops flicker. */
+    stabilityBonus: 0.4,
+    /** Extra cost for pulling a centre-back out to press (s): keeps the back line together. */
+    centreBackPenalty: 1.5,
+    /** Back pass: received at least this far behind where it was played (m, passing team frame). */
+    backPassMin: 5,
+    /** Touchline trigger: carrier within this distance of a touchline (m). */
+    touchlineBand: 6,
+    /** Facing own goal: heading more than this far from the attacking direction (rad, ~120°). */
+    facingBackAngle: 2.1,
+  },
+
+  tackle: {
+    /** Contact range (m) and how long contact must last before a challenge (s). */
+    radius: 1.3,
+    contactTime: 0.5,
+    /** Base chance the challenge wins the ball, ± paceEdge · (presser pace − carrier pace). */
+    success: 0.45,
+    paceEdge: 0.2,
+    /** A beaten presser (or a dispossessed carrier) cannot press for this long (s). */
+    beatenTime: 1.2,
+  },
+
+  transition: {
+    /**
+     * ASSUMPTION: windows after a turnover. The ~5 s counter-press window
+     * follows a widely cited coaching heuristic; it is not a law of the game.
+     */
+    counterPressWindow: 5,
+    counterAttackWindow: 5,
+    /** During a counter-attack the team passes as if its directness were at least this. */
+    counterDirectness: 0.85,
+    /** Attack-line runners aim this far beyond the offside line while they are still onside (m). */
+    runBeyond: 15,
   },
 } as const
 

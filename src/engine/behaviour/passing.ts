@@ -86,9 +86,13 @@ export function evaluatePassOptions(input: PassingInput): PassOption[] {
   const arrival = arrivalSpeed(passing)
 
   const oppSide = opponentOf(side)
+  // During his reaction delay an opponent keeps running the way he was going
+  // (momentum), so a presser sprinting into a lane starts the race from further
+  // along it. Without this, p was optimistic against moving pressers (M5).
+  const drift = CONFIG.interception.reactionDelay
   const opponents: Chaser[] = teamIds(oppSide).flatMap((id) => {
     const p = players[id]
-    return p ? [{ id, pos: p.pos, pace: attributesOf(tactics, id).pace }] : []
+    return p ? [{ id, pos: add(p.pos, scale(p.vel, drift)), pace: attributesOf(tactics, id).pace }] : []
   })
   // Opponent lines in our frame (their outfield, grouped by depth).
   const oppOutfieldX = opponents.slice(1).map((o) => worldToTeam(o.pos, side).x)

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createTeamTactic } from '../formation/tactic'
 import { PITCH } from '../geometry/pitch'
 import type { SimEvent, Snapshot, TeamTactic } from '../model/types'
+import { mean } from '../analysis/metrics'
 import { sumContributions } from '../positioning/pipeline'
 import { createInitialSnapshot } from './initial'
 import { runSim, TICK_DT } from './runner'
@@ -83,16 +84,62 @@ describe('simulate mode', () => {
     expect(rate).toBeLessThan(0.98)
   })
 
-  it('the ball never leaves the pitch, players stay within a 2 m apron, nothing is NaN', () => {
+  describe('pressing and transitions (M5)', () => {
+    const runs = [1, 2, 3, 4, 5].map((seed) => play(seed, 2400))
+
+    it('challenges happen: some tackles won, some evaded', () => {
+      const kinds = runs.flatMap((r) => r.events.map((e) => e.kind))
+      expect(kinds.filter((k) => k === 'tackled').length).toBeGreaterThan(0)
+      expect(kinds.filter((k) => k === 'evaded').length).toBeGreaterThan(0)
+    })
+
+    it('situational press triggers fire, not only counter-presses', () => {
+      const triggers = new Set(runs.flatMap((r) => r.snaps.flatMap((s) => (s.press ? [s.press.trigger] : []))))
+      expect(triggers.has('counterPress')).toBe(true)
+      expect([...triggers].filter((t) => t !== 'counterPress').length).toBeGreaterThanOrEqual(2)
+    })
+
+    it('possession is shared (tuning guard: equal teams, roughly balanced over seeds)', () => {
+      const homeShare = mean(runs.map((r) => r.snaps.filter((s) => s.possession === 'home').length / r.snaps.length))
+      expect(homeShare).toBeGreaterThan(0.35)
+      expect(homeShare).toBeLessThan(0.65)
+    })
+
+    it('a turnover opens both windows: losers counter-press, winners attack', () => {
+      const snaps = runs[0]?.snaps ?? []
+      const i = snaps.findIndex((x) => x.turnover?.tick === x.tick)
+      const s = snaps[i]
+      const after = snaps[i + 1] // phases are decided at the start of a tick, from the previous snapshot
+      expect(s?.turnover && after).toBeTruthy()
+      if (!s?.turnover || !after) return
+      const winner = s.turnover.winner
+      const loser = winner === 'home' ? 'away' : 'home'
+      expect(s.press).toMatchObject({ side: loser, trigger: 'counterPress' })
+      expect(after.phase[loser]).toBe('transitionDefence')
+      expect(after.phase[winner]).toBe('transitionAttack')
+    })
+
+    it('press assignments only ever use the defending team’s outfield players', () => {
+      for (const s of runs[0]?.snaps ?? []) {
+        for (const a of s.pressAssignments) {
+          expect(a.presserId % 11).not.toBe(0)
+          expect(a.presserId < 11 ? 'home' : 'away').not.toBe(s.possession)
+        }
+      }
+    })
+  })
+
+  it('the ball never leaves the pitch, players stay within a 3 m apron, nothing is NaN', () => {
     const { snaps } = play(5, 6000)
     for (const s of snaps) {
       expect(Math.abs(s.ball.pos.x)).toBeLessThanOrEqual(PITCH.halfLength)
       expect(Math.abs(s.ball.pos.y)).toBeLessThanOrEqual(PITCH.halfWidth)
       for (const p of s.players) {
         expect(Number.isFinite(p.pos.x) && Number.isFinite(p.pos.y)).toBe(true)
-        // ASSUMPTION: players may run up to ~2 m past a line while braking (they do in real games).
-        expect(Math.abs(p.pos.x)).toBeLessThanOrEqual(PITCH.halfLength + 2)
-        expect(Math.abs(p.pos.y)).toBeLessThanOrEqual(PITCH.halfWidth + 2)
+        // ASSUMPTION: players may run a few metres past a line while braking, e.g.
+        // sprinting after a ball that goes out and fetching it for the throw-in.
+        expect(Math.abs(p.pos.x)).toBeLessThanOrEqual(PITCH.halfLength + 3)
+        expect(Math.abs(p.pos.y)).toBeLessThanOrEqual(PITCH.halfWidth + 3)
       }
     }
   })

@@ -67,7 +67,13 @@ export function interceptionRace(origin: Vec2, target: Vec2, v0: number, opponen
     const receiverThere =
       receiver !== undefined && timeToReach(receiver.pos, point, maxSpeed(receiver.pace), maxAccel(receiver.pace), CONFIG.ball.controlRadius) <= tb
     for (const o of opponents) {
-      const to = c.reactionDelay + timeToReach(o.pos, point, maxSpeed(o.pace), maxAccel(o.pace), CONFIG.ball.controlRadius)
+      // An opponent already within reach of the path blocks it with his body and
+      // needs no reaction (a cover shadow, M5); one a step or two away is already
+      // in the duel, so his delay grows smoothly with distance.
+      // ASSUMPTION: full reaction delay only beyond `duelDistance` from the ball's path.
+      const gap = Math.max(0, distance(o.pos, point) - CONFIG.ball.controlRadius)
+      const run = timeToReach(o.pos, point, maxSpeed(o.pace), maxAccel(o.pace), CONFIG.ball.controlRadius)
+      const to = c.reactionDelay * Math.min(1, gap / c.duelDistance) + run
       const m = to - tb
       // Strict < keeps the earliest point and, at equal margins, the lowest id (opponents come id-sorted).
       if (m < margin) {

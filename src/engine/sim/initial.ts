@@ -45,5 +45,10 @@ export function createInitialSnapshot(home: TeamTactic, away: TeamTactic, seed: 
     passOptions: [],
     lastEvent: null,
     rng: createRng(seed),
+    press: null,
+    pressAssignments: [],
+    contact: null,
+    beaten: [],
+    turnover: null,
   }
 }

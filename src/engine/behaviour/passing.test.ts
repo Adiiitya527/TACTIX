@@ -51,6 +51,14 @@ describe('evaluatePassOptions', () => {
     expect(p(base)).toBeGreaterThan(0.9)
   })
 
+  it('an opponent already running into the lane is more dangerous than one standing (momentum, M5)', () => {
+    const place = { 5: { x: 0, y: 0 }, 9: { x: 20, y: 0 }, 15: { x: 10, y: 5 } }
+    const standing = players(place)
+    const running = standing.map((p) => (p.id === 15 ? { ...p, vel: { x: 0, y: -6 } } : p))
+    const p = (ps: PlayerState[]) => evaluatePassOptions(input(ps)).find((o) => o.receiverId === 9)?.p ?? NaN
+    expect(p(running)).toBeLessThan(p(standing))
+  })
+
   it('counts opposition lines the pass goes through', () => {
     const ps = players({
       5: { x: 0, y: 0 },

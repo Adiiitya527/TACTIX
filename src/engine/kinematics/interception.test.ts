@@ -32,6 +32,20 @@ describe('interceptionRace', () => {
     expect(r.threatId).toBe(12)
   })
 
+  it('a presser right next to the passer blocks the pass with his body: no reaction needed (M5)', () => {
+    // 2 m out, 0.9 m off the line: his body is already in the path (the old
+    // model still charged him the full reaction delay and gave p ≈ 0.6).
+    const r = interceptionRace(origin, target, v0, [{ id: 12, pos: { x: 2, y: 0.9 }, pace: 0.5 }])
+    expect(r.p).toBeLessThan(0.4)
+    expect(r.margin).toBeLessThan(0)
+  })
+
+  it('the reaction delay grows smoothly with distance from the path (duel distance)', () => {
+    const p = (y: number) => interceptionRace(origin, target, v0, [{ id: 12, pos: { x: 12, y }, pace: 0.5 }]).p
+    const ps = [1.2, 1.6, 2.0, 2.5, 3.0, 4.0].map(p)
+    for (let i = 1; i < ps.length; i++) expect(ps[i]).toBeGreaterThanOrEqual(ps[i - 1] as number)
+  })
+
   it('a distant opponent barely matters', () => {
     const r = interceptionRace(origin, target, v0, [{ id: 12, pos: { x: 10, y: 25 }, pace: 0.5 }])
     expect(r.p).toBeGreaterThan(0.95)

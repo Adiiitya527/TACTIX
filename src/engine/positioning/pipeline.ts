@@ -1,3 +1,4 @@
+import { CONFIG } from '../config'
 import { getFormation } from '../formation/presets'
 import { slotPosition } from '../formation/tactic'
 import { teamToWorld, worldToTeam, type TeamSide } from '../geometry/frames'
@@ -8,6 +9,13 @@ import { applyPlayerConstraints, applySpacing, keepOnPitch } from './constraints
 import { opponentView, type TeamContext } from './context'
 import { teamPhase } from './phase'
 import { ROLE_MODIFIERS } from './roles'
+
+export interface ContextOptions {
+  /** Phase forced by behaviour (triggered press, transition windows, M5); otherwise phase comes from the ball. */
+  readonly phaseOverride?: Phase | null
+  /** While pressing, the defensive line steps up by this much (m, team frame). */
+  readonly lineStepUp?: number
+}
 
 /**
  * Builds one team's context for this tick.
@@ -20,18 +28,23 @@ export function buildTeamContext(
   ballWorld: Vec2,
   prevPhase: Phase | undefined,
   opponentWorld: readonly Vec2[],
+  options: ContextOptions = {},
 ): TeamContext {
   const formation = getFormation(tactic.formationId)
   const ball = worldToTeam(ballWorld, side)
+  const base = blockShape(formation, tactic.params, inPossession, ball)
+  const up = !inPossession ? (options.lineStepUp ?? 0) : 0
+  const block = up > 0 ? { ...base, lineX: Math.min(CONFIG.block.outOfPossession.maxLineX, base.lineX + up), midfieldLineX: base.midfieldLineX + up } : base
   return {
     side,
     tactic,
     formation,
     inPossession,
-    phase: teamPhase(prevPhase, inPossession, ball.x, tactic.params),
+    phase: options.phaseOverride ?? teamPhase(prevPhase, inPossession, ball.x, tactic.params),
     ball,
-    block: blockShape(formation, tactic.params, inPossession, ball),
+    block,
     opponents: opponentView(opponentWorld, side, ball),
+    lineStepUp: up,
   }
 }
 
@@ -104,7 +117,8 @@ function blockLabel(ctx: TeamContext): string {
     transitionDefence: 'defensive transition',
     transitionAttack: 'attacking transition',
   }
-  return `Team shape (${phase[ctx.phase]}): line height, compactness and shift to the ball`
+  const press = ctx.lineStepUp > 0 ? `; line steps up ${ctx.lineStepUp.toFixed(1)} m to support the press` : ''
+  return `Team shape (${phase[ctx.phase]}): line height, compactness and shift to the ball${press}`
 }
 
 /** Rotates a team-frame target and its contributions into the world frame. */
