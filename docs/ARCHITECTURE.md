@@ -37,14 +37,15 @@ src/
       presets.ts            6 presets as slot lists in team frame (metres)
       slots.ts              world-frame slots with editor overrides applied
       tactic.ts             TeamTactic factory and pure updates (formation, overrides, players)
+    config.ts               every tunable engine number (block, roles, steering…), each an ASSUMPTION
     positioning/
-      pipeline.ts           computeTarget(player, ctx) → { target, contributions[] }
-      modifiers/
-        block.ts            line height + lateral shift + compactness
-        roles/*.ts          one file per role modifier
-        constraints.ts      bounds, offside line, min spacing, max line gap
+      context.ts            TeamContext; opponent lines + offside limit from the PREVIOUS tick
+      phase.ts              phase from ball position, with hysteresis
+      block.ts              line height + lateral shift + compactness (block shape)
+      roles/*.ts            one modifier per MVP role; roles/index.ts maps RoleId → modifier
+      constraints.ts        max depth (OOP), offside (IP), bounds, min spacing
+      pipeline.ts           computeTeamTargets(ctx) → { target, contributions[] }[] (team frame)
     behaviour/
-      phase.ts              phase state machine
       pressing.ts           triggers + assignment (Hungarian)
       passing.ts            pass scoring
       transitions.ts        counter-press / counter-attack windows
@@ -57,22 +58,25 @@ src/
       metrics.ts            width, depth, hull, line heights
     sim/
       rng.ts                mulberry32 seeded PRNG
-      step.ts               step(state, dt) → next state
-      runner.ts             fixed-timestep accumulator, prev/current snapshots
+      initial.ts            snapshot with everyone on his base slot
+      step.ts               step(snapshot, input, dt) → next snapshot (input: tactics, possession, ball)
+      runner.ts             FixedStepRunner (accumulator, prev/current, alpha) + runSim
     index.ts                public engine API
   state/
     tacticStore.ts          teams, formations, roles, params, slot overrides
     uiStore.ts              selection, camera mode, overlay toggles
-    playbackStore.ts        mode (edit/scrub/simulate), playing, speed, seed
+    playbackStore.ts        mode (edit/scrub; simulate in M4), scrub possession; later playing, speed, seed
   render/
     coords.ts               toScene(v: Vec2): [x, y, z]  ← the ONLY engine→scene mapping
-    Scene.tsx               Canvas, lights, camera rig
-    cameras/                EditCamera (ortho), TacticalCamera (persp), transitions
+    Scene.tsx               Canvas, lights, SimDriver, camera rig, pitch, overlays, tokens, ball
+    sim/                    simHost.ts (module singleton: runner, live tokens, ball, phase subscription),
+                            SimDriver.tsx (advances the runner and interpolates in useFrame)
+    cameras/                CameraRig (ortho edit + perspective tactical, dolly-zoom transition)
     pitch/                  Pitch.tsx, markings (geometry), stripes material
     players/                PlayerTokens.tsx (instanced), SelectionRing.tsx, liveTokens.ts (render-local per-frame state)
-    ball/                   Ball.tsx
-    overlays/               Lines, Hull, Voronoi, PassLanes, PressArrows, WhyArrows
-    interaction/            drag on ground plane (raycast), selection
+    ball/                   Ball.tsx (scrub mode, draggable)
+    overlays/               ShapeOverlays (lines, hull); later Voronoi, PassLanes, PressArrows, WhyArrows
+    interaction/            drag maths, useGroundPicker (pointer → ground raycast)
   ui/
     panels/                 TeamPanel, FormationPicker, TeamParamsPanel
     inspector/              PlayerInspector, WhyBreakdown, AssumptionsPanel
@@ -111,9 +115,11 @@ render (useFrame, every display frame):
   write into InstancedMesh matrices / refs directly (no setState)
 ```
 
-- The runner lives in a module-level object owned by the render layer, not inside Zustand.
-- Zustand holds configuration. When the configuration changes, the runner is rebuilt or reset from it.
-- In **scrub mode**, the ball position comes from the user's drag. Only the positioning pipeline runs (no behaviour/passing). Players still use steering, so movement stays smooth.
+- The runner lives in a module-level object owned by the render layer (`render/sim/simHost.ts`), not inside Zustand.
+- Zustand holds configuration. The runner is created when scrub mode starts and dropped when it ends. Tactic edits while scrubbing are NOT a reset: each tick reads the current tactic, so players walk to their new targets (D-031).
+- In **scrub mode**, the ball position comes from the user's drag and possession from a toggle (D-029). Only the positioning pipeline runs (no behaviour/passing). Players still use steering, so movement stays smooth.
+- Opponent-dependent rules (offside line, opponent lines) read the opponents' positions from the previous tick, so both teams are computed from the same state and the result does not depend on update order (D-030).
+- React learns about the sim only through the phase label (`useSyncExternalStore` on `simHost`), which changes a few times per scrub, not per frame.
 
 ## 5. State ownership
 

@@ -55,7 +55,11 @@ ASSUMPTION: the counter-press window defaults to ~5 s. This is based on the wide
 | Advanced forward | on last defender's shoulder (offside-aware) | first presser |
 | False nine | drops between opposition midfield and defence | first presser |
 
+**As implemented in M3** (numbers in `engine/config.ts`; each role is one file in `positioning/roles/`). Out-of-possession "first presser" duties are only a step toward the ball for now: real pressing (triggers, assignment) is M5. The traditional winger holds the midfield line out of possession rather than man-tracking the full-back. The only line-gap constraint is a maximum team depth out of possession (`maxDepth`, from compactness).
+
 ### 2.4 Positional-play heuristics (soft constraints, labelled as heuristics)
+**Not implemented in M3** (D-032): reference situation 1 already reaches five lanes through role modifiers alone, so these soft pushes are deferred until a scenario needs them.
+
 - 5 vertical lanes: wing, half-space, centre, half-space, wing.
 - Discourage more than 2 players in one lane at the same depth band.
 - In the final third, try to occupy all 5 lanes.
@@ -113,7 +117,7 @@ On a possession change: switch phase to TRANSITION_*, start the timer. When defe
 
 ## 10. Reference situations (credibility tests)
 Each becomes a scenario test plus a visual check:
-1. 4-3-3, both full-backs inverted, build-up phase → first line of 3 (two CBs + pivot/IFB), 2 in the second line, 5 in the front line across all lanes ("3-2-5").
+1. 4-3-3, both full-backs inverted, both 8s advanced playmakers, build-up phase → two CBs in the first line, both inverted full-backs beside the pivot in the second line, 5 in the front line across all lanes ("2-3-5", matching the §2.3 role table; D-028).
 2. Same team out of possession, mid-block → flat back four, compact 4-5-1 / 4-1-4-1.
 3. Ball on the right touchline at halfway → defending team shifts toward the ball; the far-side winger is narrow.
 4. False nine in possession → the striker's x is behind the opponents' defensive line, between their lines.
