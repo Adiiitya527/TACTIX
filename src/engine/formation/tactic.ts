@@ -5,7 +5,8 @@ import { getFormation } from './presets'
 
 export const PLAYERS_PER_TEAM = 11
 
-// ASSUMPTION: neutral 0.5 on every axis until team-parameter presets land (M6).
+// ASSUMPTION: neutral 0.5 on every axis. Named presets (teamPresets.ts) are opt-in,
+// so the default match is not tied to any style.
 export const DEFAULT_TEAM_PARAMS: TeamParams = Object.freeze({
   blockHeight: 0.5,
   pressingIntensity: 0.5,
@@ -60,6 +61,20 @@ export function withPlayer(tactic: TeamTactic, slotIndex: number, patch: Partial
   assertSlotIndex(slotIndex)
   const players = tactic.players.map((p, i) => (i === slotIndex ? { ...p, ...patch } : p))
   return { ...tactic, players }
+}
+
+/**
+ * Updates team parameters (PRD §2.4). Values are clamped to 0–1; a non-finite
+ * value is a programming error and throws.
+ */
+export function withParams(tactic: TeamTactic, patch: Partial<TeamParams>): TeamTactic {
+  const params = { ...tactic.params }
+  for (const [k, v] of Object.entries(patch) as [keyof TeamParams, number | undefined][]) {
+    if (v === undefined) continue
+    if (!Number.isFinite(v)) throw new RangeError(`withParams: ${k} must be finite`)
+    params[k] = Math.min(1, Math.max(0, v))
+  }
+  return { ...tactic, params }
 }
 
 /** Base slot position in the team frame: the override if set, else the preset. */

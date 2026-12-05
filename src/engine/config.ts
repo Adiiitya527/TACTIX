@@ -176,7 +176,7 @@ export const CONFIG = {
     carryStep: 5,
     /** Carrying speed relative to top speed. */
     carrySpeedFactor: 0.7,
-    /** An opponent this close means pressure: decide within underPressureHold s, no waiting for a safer option. */
+    /** An opponent this close means pressure: decide within underPressureHold s (he still waits if nothing is safe, D-048). */
     pressureRadius: 3,
     underPressureHold: 0.3,
   },

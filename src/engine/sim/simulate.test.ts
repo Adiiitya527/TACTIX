@@ -30,7 +30,8 @@ function play(seed: number, ticks: number, h: TeamTactic = home, a: TeamTactic =
   return { final: s, events, snaps }
 }
 
-describe('simulate mode', () => {
+// Whole-match scenario tests play thousands of ticks; give them room when files run in parallel.
+describe('simulate mode', { timeout: 30_000 }, () => {
   it('starts with the home goalkeeper on the ball (D-035)', () => {
     const s = createInitialSnapshot(home, away)
     expect(s.ball.mode).toBe('controlled')
