@@ -120,3 +120,34 @@ The assignment is solved optimally every tick. Ball duties (receive, intercept, 
 - **Momentum:** an opponent keeps his current velocity during the reaction time, so the race starts him from pos + vel · 0.25 s.
 
 Over 5 seeds × 2 min, the chosen passes' mean p (≈ 0.79) now roughly matches the measured completion (≈ 69 %). *ASSUMPTION: the 2 m duel distance is tuned, not measured. Chosen by Claude during M5.*
+
+**D-050 · 2026-12-05 · Team-parameter presets.** Four presets set all five team parameters at once:
+
+| Preset | Block height | Pressing | Width (ball) | Compactness | Directness |
+|---|---|---|---|---|---|
+| Positional Play | 0.7 | 0.65 | 0.9 | 0.6 | 0.15 |
+| Gegenpress | 0.85 | 0.95 | 0.6 | 0.8 | 0.7 |
+| Mid Block | 0.45 | 0.4 | 0.5 | 0.75 | 0.5 |
+| Low Block & Counter | 0.1 | 0.2 | 0.45 | 0.9 | 0.9 |
+
+New teams keep the neutral 0.5 defaults, so presets are opt-in. A preset button stays highlighted while the sliders match it exactly. Otherwise the panel shows "Custom mix". `withParams` clamps to [0, 1] and rejects non-finite values. *ASSUMPTION: these numbers are our reading of each style, not measured from data. The UI says so. Chosen by Claude during M6.*
+
+**D-051 · 2026-12-05 · How "why" is shown.** The contributions (D-033) are drawn as a chain of arrows: base slot → each labelled delta → target. Each step is coloured by its source (slot, block, role, constraint, behaviour). Steps shorter than 5 cm are hidden, but their displacement is still carried, so the chain still ends exactly at the target. The same chain appears as a "Why here?" list at the top of the inspector, with the phase and the distance from the base slot.
+- In edit mode there is no runner, so the list tells the user to switch to Scrub or Simulate.
+- simHost publishes the selected player's target to React at most every 250 ms, and only when the target object changes. The per-frame arrows read the snapshot directly in `useFrame` (invariant 4).
+
+Role descriptions (one line per role) replace the generic inspector note. *Chosen by Claude during M6.*
+
+**D-052 · 2026-12-05 · Space control = distance-only Voronoi.** `spaceControl` builds Voronoi cells with d3-delaunay, clipped to the pitch rectangle, and sums cell areas per team. The overlay fills the cells in kit colours and draws white edges. When the overlay is on, the status pill shows the share ("Home 48 % · Away 52 %"). The share updates at most once per second, or at once when the overlay is toggled. *ASSUMPTION: nearest player by straight-line distance only. No speed, facing or ball, so this is not pitch control (SIMULATION_ENGINE §9). Chosen by Claude during M6.*
+
+**D-053 · 2026-12-05 · Assumptions catalogue.** `engine/assumptions.ts` lists 16 modelling assumptions in seven groups (team shape, roles, movement, ball and passing, pressing, transitions, analysis). Each entry has a plain-language text, the config paths it depends on and the decisions behind it. The "Model assumptions" dialog shows them with their **live** config values, plus a collapsible list of every config constant. A test checks that every cited config path resolves and every cited decision id exists in this file. The dialog is read-only: editing constants in the UI (e.g. via leva, D-016) stays out of scope. *Chosen by Claude during M6.*
+
+**D-054 · 2026-12-05 · Performance and bundle.**
+- The 3D scene is loaded lazily with `React.lazy`, so the panels render before three.js arrives. The production build is now split into an app chunk of 412 kB (129 kB gzip) and a Scene chunk of 965 kB (257 kB gzip). `chunkSizeWarningLimit` is raised to 1024 kB, because three.js alone is most of that chunk.
+- `?perf` in the URL shows the drei `Stats` FPS panel.
+- In headless Chrome with software GL the engine holds 20 ticks/s with every overlay on. In the production profile the main thread is ~73 % idle, and the hot spots are three.js/GL internals.
+- 60 fps on a real GPU has not been measured by Claude.
+
+*Chosen by Claude during M6.*
+
+**D-055 · 2026-12-05 · Deploy prepared, not executed.** `vercel.json` (Vite framework, `npm run build`, `dist`), `engines.node >= 22.12` and a README "Deploy (Vercel)" section were added. Claude does not run the deploy, because it publishes to Aditya's account. Aditya runs `npx vercel` / `npx vercel --prod` or imports the repo in the Vercel dashboard. The README was also converted from UTF-16 LE to UTF-8 so that GitHub and Vercel render it. *Chosen by Claude during M6.*

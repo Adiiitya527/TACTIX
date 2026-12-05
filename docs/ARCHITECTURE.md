@@ -36,8 +36,10 @@ src/
     formation/
       presets.ts            6 presets as slot lists in team frame (metres)
       slots.ts              world-frame slots with editor overrides applied
-      tactic.ts             TeamTactic factory and pure updates (formation, overrides, players)
+      tactic.ts             TeamTactic factory and pure updates (formation, overrides, players, params)
+      teamPresets.ts        4 team-parameter presets (positional play, gegenpress, mid block, low block)
     config.ts               every tunable engine number (block, roles, steering…), each an ASSUMPTION
+    assumptions.ts          catalogue of modelling assumptions → config paths + decision ids (Assumptions dialog)
     positioning/
       context.ts            TeamContext; opponent lines + offside limit from the PREVIOUS tick
       phase.ts              phase from ball position, with hysteresis
@@ -57,7 +59,8 @@ src/
       ball.ts               ground-ball kinematics (launch speed, rolling, time to roll)
       interception.ts       time-to-reach and the race along a pass path (with the receiver)
     analysis/
-      spaceControl.ts       Voronoi (later: time-to-reach pitch control)
+      spaceControl.ts       distance-only Voronoi cells clipped to the pitch + area share per team
+      why.ts                whyChain(target): contributions as a chain of labelled steps for display
       metrics.ts            width, depth, hull, line heights
       xt.ts                 12 × 8 expected-threat-style surface (hand-made, D-037)
     sim/
@@ -81,14 +84,15 @@ src/
     pitch/                  Pitch.tsx, markings (geometry), stripes material
     players/                PlayerTokens.tsx (instanced), SelectionRing.tsx, liveTokens.ts (render-local per-frame state)
     ball/                   Ball.tsx (scrub mode, draggable)
-    overlays/               ShapeOverlays (lines, hull), PassLanes, PressArrows (presser → assigned point);
-                            later Voronoi, WhyArrows
+    overlays/               ShapeOverlays (lines, hull), PassLanes, PressArrows (presser → assigned point),
+                            VoronoiOverlay (space control), WhyArrows (selected player's contribution chain),
+                            arrows.ts (shared arrow geometry), whyColors.ts (colour per contribution source)
     interaction/            drag maths, useGroundPicker (pointer → ground raycast)
   ui/
-    panels/                 TeamPanel, FormationPicker, TeamParamsPanel
-    inspector/              PlayerInspector, WhyBreakdown, AssumptionsPanel
+    panels/                 TeamPanel, FormationPicker, TeamParamsPanel (style presets + sliders), AssumptionsDialog
+    inspector/              PlayerInspector, WhyBreakdown ("Why here?")
     timeline/               PlaybackBar (mode, transport, seed, overlays), SimStatus (canvas pill), eventText
-    components/             shared UI primitives
+    components/             shared UI primitives (Slider, styles)
   persistence/
     schema.ts               zod schema for SavedTactic (versioned)
     storage.ts              localStorage + import/export

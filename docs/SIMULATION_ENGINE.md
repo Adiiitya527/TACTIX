@@ -140,6 +140,8 @@ On a possession change: switch phase to TRANSITION_*, start the timer. When defe
 | Role modifiers, phase FSM | Pass scoring with xT | Third-man runs, rotations |
 | Arrive steering, ball kinematics | Voronoi → pitch control | Dribbling, 1v1, shooting, keeper |
 
+Status (M6): distance-only Voronoi is implemented in `analysis/spaceControl.ts` and drawn as the "Space" overlay (D-052). It ignores speed, facing and the ball, so it shows who is *nearest*, not who would *arrive first*. Time-to-reach pitch control is still postponed. Every assumption in this document is listed in the in-app Assumptions dialog with its live config value (`engine/assumptions.ts`, D-053).
+
 ## 10. Reference situations (credibility tests)
 Each becomes a scenario test plus a visual check:
 1. 4-3-3, both full-backs inverted, both 8s advanced playmakers, build-up phase → two CBs in the first line, both inverted full-backs beside the pivot in the second line, 5 in the front line across all lanes ("2-3-5", matching the §2.3 role table; D-028).

@@ -1,17 +1,58 @@
 # TACTIX — Progress
 
-_Last updated: 2026-12-04 (M5)_
+_Last updated: 2026-12-05 (M6)_
 
 ## Current status
-**Milestone 5 complete** (pending Aditya's visual sign-off; commits are made by Aditya). Teams now press:
-- Back passes, passes to full-backs, carriers facing their own goal and balls near the touchline trigger a press. Pressers are assigned with the Hungarian algorithm: one on the ball (goal-side, screening the best pass) and others in the passing lanes. The defensive line steps up.
-- Defenders in contact make seeded challenges, so tackles happen.
-- Turnovers open a counter-press for the losers and a counter-attack for the winners.
-- A pressing-arrows overlay and a press line in the status pill show it.
+**Milestone 6 complete: the MVP is complete** (pending Aditya's visual sign-off and the Vercel deploy; commits are made by Aditya). The simulator now explains itself:
+- Select a player in Scrub or Simulate to see "Why here?". Coloured arrows on the pitch and a list in the inspector break his target into base slot, team shape, role, constraints and behaviour.
+- A "Space" overlay shows distance-only Voronoi cells, and the status pill shows each team's share.
+- A "Model assumptions" dialog lists every modelling assumption with its live config values and decisions.
+- Each team card has a Style section with 4 presets and 5 parameter sliders.
 
-**Next: Milestone 6** (see ROADMAP.md). Not started; awaiting approval.
+**Next:** post-MVP. Nothing is planned in ROADMAP.md yet; awaiting Aditya's direction.
 
 ## Milestone log
+
+### M6 — Explainability, presets, polish, deploy ✅ (2026-12-05)
+- Engine:
+  - `formation/teamPresets.ts`: 4 presets, `matchingPreset` (D-050). `tactic.withParams` clamps the values to [0, 1].
+  - `analysis/spaceControl.ts`: Voronoi cells clipped to the pitch, plus area share (D-052).
+  - `analysis/why.ts`: `whyChain` turns the contributions into display steps (D-051).
+  - `assumptions.ts`: a catalogue of 16 assumptions with config paths and decision ids (D-053).
+  - Every role now has a one-line `description`.
+- State: `tacticStore.setParams` and `applyTeamPreset`. `uiStore` adds the `voronoi` overlay and `assumptionsOpen`.
+- Render:
+  - `WhyArrows`: chained arrows coloured by source, a base-slot marker, and a faint line from the player to his target.
+  - `VoronoiOverlay`.
+  - Shared `arrows.ts`, which PressArrows now uses too.
+  - `simHost` publishes the selected player's "why" (throttled) and the space share.
+  - The Scene is lazy-loaded. `?perf` shows an FPS panel (D-054).
+- UI:
+  - `TeamParamsPanel`: preset buttons, a summary or "Custom mix" note, 5 stacked sliders.
+  - The shared `Slider` component.
+  - `WhyBreakdown` in the inspector.
+  - `AssumptionsDialog`: modal, Escape closes it, and the hotkeys are blocked while it is open.
+  - A "Space" overlay toggle with tooltips.
+  - Polish: clearer active state on the overlay buttons; page title and meta description; "Loading pitch…" fallback.
+- Deploy prepared, not run (D-055): `vercel.json`, `engines.node`, a README section. The README was converted to UTF-8.
+- Tests: 357 passing (22 new):
+  - Presets, including the scenario "a gegenpress back line is > 10 m higher than a low block's, and the low block is more compact".
+  - `withParams`.
+  - Voronoi: the cells tile the pitch, cells are nearest to their owner, a symmetric start gives 50/50, and pushing up raises the share.
+  - `whyChain`.
+  - The assumptions catalogue: paths resolve and decision ids exist.
+  - The store preset actions.
+  - The simulate suite got a 30 s timeout, because it hit 5 s under parallel load.
+- Verified in headless Chrome over CDP (dev and production preview):
+  - Gegenpress highlights and sets the sliders to 85/95/60/80/70.
+  - Space overlay in edit mode.
+  - Scrub "Why here?" for Home #2 (Base slot → Team shape 5.6 m → Role 17.6 m), with arrows on the pitch.
+  - The pill shows "Space control Home x % · Away y %".
+  - The Assumptions dialog shows groups, live values and D-ids. Escape closes it and keeps the selection.
+  - Simulate with every overlay on keeps 19.9 ticks/s.
+  - The production build mounts the lazy Scene chunk.
+  - Screenshots reviewed.
+  - The only console message is R3F's THREE.Clock deprecation warning.
 
 ### M5 — Pressing & transitions ✅ (2026-12-04)
 - Engine:
@@ -105,11 +146,11 @@ _Last updated: 2026-12-04 (M5)_
 - Stack verified to install/build/test together (D-010)
 
 ## Open questions
-- Chosen by Claude without a confirmed answer: D-028 (2-3-5 ref situation), D-029 (scrub mode + possession toggle), D-035 (simulate starts with the home GK), D-036 (physical pass outcomes with receiver meet point), D-041 (turnover cost and patience), and all of M5: D-043 to D-049 (tackle model, what pressing intensity drives, triggers, transition windows, assignment costs, pressure, race corrections). Please confirm or redirect.
+- Chosen by Claude without a confirmed answer: D-028 (2-3-5 ref situation), D-029 (scrub mode + possession toggle), D-035 (simulate starts with the home GK), D-036 (physical pass outcomes with receiver meet point), D-041 (turnover cost and patience), and all of M5: D-043 to D-049 (tackle model, what pressing intensity drives, triggers, transition windows, assignment costs, pressure, race corrections). All of M6: D-050 to D-055 (preset values, how "why" is shown, distance-only Voronoi, read-only assumptions dialog, lazy scene, deploy left to Aditya). Please confirm or redirect.
 
 ## Known issues / follow-ups
 - No shots or goals (PRD scope), no fouls, no dribbling past a man: a challenge is a single seeded roll (D-043).
-- Turnovers are probably too frequent compared with real football (≈ 2.75 interceptions per team per minute), so a press runs on ≈ 74 % of ticks, mostly as counter-presses. Tune with pass completion in M6.
+- Turnovers are probably too frequent compared with real football (≈ 2.75 interceptions per team per minute), so a press runs on ≈ 74 % of ticks, mostly as counter-presses. Not retuned in M6.
 - Lane blockers can be sent on long runs (up to ~30 m) when they are the cheapest option; there is no cap on run length and no cost for leaving the shape yet.
 - Phases and press arrows switch one tick (50 ms) after a turnover, because phases are decided from the previous snapshot. Invisible in practice.
 - The race still assumes straight-line runs without turning. Estimate and outcome now agree in aggregate (D-049), but single passes can still surprise.
@@ -119,18 +160,20 @@ _Last updated: 2026-12-04 (M5)_
 - Shape tuning:
   - In build-up the team is very long in possession: about 40 m between the second line and the front five in reference situation 1, because compactness applies only out of possession.
   - A default box-to-box 8 can end up alone between the lines.
-  - Tune in M6, or add an in-possession max depth.
+  - Not tuned in M6. Use the presets (higher compactness), or add an in-possession max depth later.
 - The traditional winger does not track the full-back (no man-marking).
 - No collision avoidance between opponents: tokens of different teams can overlap (e.g. a striker on a centre-back's spot).
 - §2.4 lane heuristics deferred (D-032). "Max line gap" exists only as an out-of-possession max depth.
-- Team parameters (block height, compactness, width) are read by the engine but there is no UI to edit them yet (team-parameter panel and presets are M6 per ROADMAP).
-- The contributions ("why") are in every snapshot but not shown in the UI until the M6 inspector.
-- leva is still unused (D-016); the config is tuned in code for now.
+- **Vercel deploy not done yet**: run `npx vercel` (preview) then `npx vercel --prod` (D-055).
+- **60 fps on a real GPU is unverified.** Headless Chrome with software GL keeps 20 ticks/s with every overlay on. There, script time is ~36 % of wall time in the dev build, so frame rate under software GL is not representative. Open `/?perf` with all overlays on and check the FPS panel.
+- "Why here?" is empty in edit mode, because no runner exists. The inspector says so.
+- The Voronoi share ignores speed and the ball (D-052). It is not pitch control.
+- leva is still unused (D-016). The assumptions dialog is read-only.
 - Not automated: clicking a token in the tactical view (perspective picking); check by hand.
 - Edit camera still has no pan/zoom, so precise drags on small laptop screens are coarse.
 - Loading a save replaces the current setup without an undo.
-- Production bundle is ~1.32 MB minified (three + drei); consider code-splitting the 3D view in M6.
+- Bundle: app chunk 412 kB + lazy Scene chunk 965 kB (257 kB gzip), mostly three + drei.
 - `THREE.Clock` deprecation warning in the console comes from R3F 9 internals, not our code.
 - On narrow viewports the tactical camera clips the near touchline corners by ~1 m; zoom out with the wheel.
-- Numbers lie flat on tokens, so they foreshorten in the tactical view. Billboarded numbers could come with M6 polish.
+- Numbers lie flat on tokens, so they foreshorten in the tactical view. Billboarded numbers are a possible polish item.
 - Run tests with `npm run test`, not bare `npx vitest` (D-018).
