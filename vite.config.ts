@@ -7,6 +7,10 @@ import { defineConfig } from 'vitest/config'
 // the wrapper fixes a Windows drive-letter-case issue.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    // The lazily loaded 3D chunk is ~960 kB, almost all of it three.js; warn only beyond that.
+    chunkSizeWarningLimit: 1024,
+  },
   test: {
     // Engine and render maths are pure TS; no DOM needed for unit tests.
     environment: 'node',
