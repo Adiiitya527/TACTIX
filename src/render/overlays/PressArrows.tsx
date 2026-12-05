@@ -1,34 +1,20 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { DoubleSide, MeshBasicMaterial } from 'three'
-import { add, distance, scale, sub, type PressAssignment, type Vec2 } from '../../engine'
+import type { PressAssignment } from '../../engine'
 import { useUiStore } from '../../state/uiStore'
 import { buildRibbons } from '../pitch/markings'
 import { livePosition } from '../players/liveTokens'
 import { simHost } from '../sim/simHost'
+import { ARROW_INDICES, ARROW_VERTICES, arrowPolylines } from './arrows'
 import { DynamicGeometry } from './dynamicGeometry'
 
 const HEIGHT = 0.024
 const WIDTH = 0.35
-const HEAD_LENGTH = 1.6
-const HEAD_HALF_WIDTH = 1
 /** Pressers only: the carrier presser plus at most counterMax − 1 lane blockers. */
 const MAX_ARROWS = 6
 const CARRIER_COLOR = '#e5484d'
 const LANE_COLOR = '#f5a524'
-
-/** Shaft plus an open arrowhead, as polylines in world metres. */
-function arrow(from: Vec2, to: Vec2): { points: Vec2[]; closed: false }[] {
-  const len = distance(from, to)
-  if (len < 0.5) return []
-  const dir = scale(sub(to, from), 1 / len)
-  const perp = { x: -dir.y, y: dir.x }
-  const back = sub(to, scale(dir, Math.min(HEAD_LENGTH, len / 2)))
-  return [
-    { points: [from, to], closed: false },
-    { points: [add(back, scale(perp, HEAD_HALF_WIDTH)), to, add(back, scale(perp, -HEAD_HALF_WIDTH))], closed: false },
-  ]
-}
 
 /**
  * Pressing overlay (M5): an arrow from each presser (where he is drawn now) to
@@ -41,7 +27,7 @@ export function PressArrows() {
   const arrows = useMemo(
     () =>
       Array.from({ length: MAX_ARROWS }, () => ({
-        geom: new DynamicGeometry(10, 18), // shaft 4 + head 6 vertices; 6 + 12 indices
+        geom: new DynamicGeometry(ARROW_VERTICES, ARROW_INDICES),
         mat: new MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false, side: DoubleSide }),
       })),
     [],
@@ -66,7 +52,7 @@ export function PressArrows() {
         a.geom.clear()
         continue
       }
-      const lines = arrow(from, job.point)
+      const lines = arrowPolylines(from, job.point)
       if (lines.length === 0) {
         a.geom.clear()
         continue

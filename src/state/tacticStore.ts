@@ -1,12 +1,16 @@
 import { create } from 'zustand'
 import {
   createTeamTactic,
+  getTeamPreset,
+  withParams,
   withFormation,
   withPlayer,
   withSlotOverride,
   type FormationId,
   type PlayerSetup,
   type SlotOverride,
+  type TeamParams,
+  type TeamPresetId,
   type TeamSide,
   type TeamTactic,
 } from '../engine'
@@ -34,6 +38,9 @@ interface TacticState {
   setSlotOverride: (side: TeamSide, slotIndex: number, pos: SlotOverride) => void
   resetSlotOverrides: (side: TeamSide) => void
   updatePlayer: (side: TeamSide, slotIndex: number, patch: Partial<PlayerSetup>) => void
+  /** Team parameters (0–1, clamped). Apply live, like every tactic edit. */
+  setParams: (side: TeamSide, patch: Partial<TeamParams>) => void
+  applyTeamPreset: (side: TeamSide, id: TeamPresetId) => void
   /** Replace everything, e.g. after loading a saved tactic. */
   loadTeams: (teams: Teams) => void
 }
@@ -67,6 +74,8 @@ export const useTacticStore = create<TacticState>()((set) => {
     setSlotOverride: (side, slotIndex, pos) => update(side, (t) => withSlotOverride(t, slotIndex, pos)),
     resetSlotOverrides: (side) => update(side, (t) => ({ ...t, slotOverrides: t.slotOverrides.map(() => null) })),
     updatePlayer: (side, slotIndex, patch) => update(side, (t) => withPlayer(t, slotIndex, patch)),
+    setParams: (side, patch) => update(side, (t) => withParams(t, patch)),
+    applyTeamPreset: (side, id) => update(side, (t) => ({ ...t, params: getTeamPreset(id).params })),
     loadTeams: (teams) => set({ teams }),
   }
 })

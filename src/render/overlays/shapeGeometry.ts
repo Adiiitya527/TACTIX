@@ -34,3 +34,16 @@ export function convexFill(poly: readonly Vec2[], height: number): { positions: 
   for (let i = 1; i + 1 < poly.length; i++) indices.push(0, i, i + 1)
   return { positions, indices: new Uint32Array(indices) }
 }
+
+/** Several convex polygons filled into one buffer (one draw call), in scene space. */
+export function convexFills(polys: readonly (readonly Vec2[])[], height: number): { positions: Float32Array; indices: Uint32Array } {
+  const positions: number[] = []
+  const indices: number[] = []
+  for (const poly of polys) {
+    if (poly.length < 3) continue
+    const base = positions.length / 3
+    for (const p of poly) positions.push(...toScene(p, height))
+    for (let i = 1; i + 1 < poly.length; i++) indices.push(base, base + i, base + i + 1)
+  }
+  return { positions: new Float32Array(positions), indices: new Uint32Array(indices) }
+}

@@ -40,6 +40,11 @@ export function SimStatus() {
           <span>{describePress(status.press)}</span>
         </div>
       )}
+      {status.homeSpace !== null && (
+        <div>
+          <span className="text-faint">Space control</span> Home {status.homeSpace} % · Away {100 - status.homeSpace} %
+        </div>
+      )}
       {mode === 'simulate' && status.lastEvent && <div className="text-ink">{describeEvent(status.lastEvent, teams)}</div>}
     </div>
   )

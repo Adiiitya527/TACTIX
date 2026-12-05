@@ -1,12 +1,13 @@
 import { FORMATION_IDS, type TeamSide } from '../../engine'
 import { useTacticStore } from '../../state/tacticStore'
 import { buttonClass } from '../components/styles'
+import { TeamParamsPanel } from './TeamParamsPanel'
 
 interface TeamPanelProps {
   side: TeamSide
 }
 
-/** One team's card: kit swatch, attacking direction and formation picker. */
+/** One team's card: kit swatch, attacking direction, formation picker and style (team parameters). */
 export function TeamPanel({ side }: TeamPanelProps) {
   const team = useTacticStore((s) => s.teams[side])
   const setFormation = useTacticStore((s) => s.setFormation)
@@ -69,6 +70,8 @@ export function TeamPanel({ side }: TeamPanelProps) {
           Reset positions
         </button>
       </div>
+
+      <TeamParamsPanel side={side} />
     </section>
   )
 }

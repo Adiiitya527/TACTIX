@@ -28,3 +28,11 @@
     overflow: hidden;
   }
 }
+
+/* ?perf FPS panel (stats.js sets inline fixed top-left): bottom-right of the pitch, clear of the panels. */
+.tactix-stats {
+  top: auto !important;
+  left: auto !important;
+  right: 312px !important;
+  bottom: 64px !important;
+}

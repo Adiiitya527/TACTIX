@@ -11,13 +11,19 @@ function isTyping(target: EventTarget | null): boolean {
 
 /**
  * Global shortcuts, ignored while the user is typing in a field:
- * C toggles edit ↔ tactical camera; Escape clears the player selection;
- * Space plays/pauses in simulate mode.
+ * C toggles edit ↔ tactical camera; Escape closes the assumptions dialog or
+ * else clears the player selection; Space plays/pauses in simulate mode.
+ * While the dialog is open, only Escape works.
  */
 export function useGlobalHotkeys(): void {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTyping(e.target)) return
+      const ui = useUiStore.getState()
+      if (ui.assumptionsOpen) {
+        if (e.key === 'Escape') ui.setAssumptionsOpen(false)
+        return
+      }
       if (e.key === 'c' || e.key === 'C') useUiStore.getState().toggleCameraMode()
       else if (e.key === 'Escape') useUiStore.getState().selectPlayer(null)
       else if (e.key === ' ' && usePlaybackStore.getState().mode === 'simulate') {

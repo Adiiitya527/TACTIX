@@ -3,8 +3,9 @@ import { useEffect } from 'react'
 import { wrapAngle } from '../../engine'
 import { usePlaybackStore } from '../../state/playbackStore'
 import { useTacticStore } from '../../state/tacticStore'
+import { useUiStore } from '../../state/uiStore'
 import { markLiveDirty } from '../players/liveTokens'
-import { currentInput, publishStatus, simHost, startSim, stopSim } from './simHost'
+import { currentInput, publishStatus, publishWhy, simHost, startSim, stopSim } from './simHost'
 
 /** Longest frame we feed the runner; longer stalls just pause the sim. */
 const MAX_FRAME_SECONDS = 0.25
@@ -27,6 +28,12 @@ export function SimDriver() {
     return stopSim
   }, [mode, seedKey])
 
+  // The status carries the Voronoi share only while that overlay is on: refresh it on toggle, even when paused.
+  const voronoi = useUiStore((s) => s.overlays.voronoi)
+  useEffect(() => {
+    if (simHost.runner) publishStatus(simHost.runner.current)
+  }, [voronoi])
+
   useFrame((_, delta) => {
     const runner = simHost.runner
     if (!runner) return
@@ -36,6 +43,7 @@ export function SimDriver() {
     // Tactic edits apply live: the next tick reads the current store state.
     const steps = runner.advance(Math.min(delta, MAX_FRAME_SECONDS), rate, currentInput())
     if (steps > 0) publishStatus(runner.current)
+    publishWhy(runner.current, useUiStore.getState().selectedPlayerId, performance.now())
 
     // Interpolate between the last two ticks (invariant 3).
     const a = runner.alpha

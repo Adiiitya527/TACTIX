@@ -1,6 +1,9 @@
 import {
   createInitialSnapshot,
   FixedStepRunner,
+  spaceControl,
+  type Phase,
+  type PlayerTarget,
   type PressTrigger,
   type SimEvent,
   type Snapshot,
@@ -12,6 +15,7 @@ import {
 } from '../../engine'
 import { usePlaybackStore } from '../../state/playbackStore'
 import { useTacticStore } from '../../state/tacticStore'
+import { useUiStore } from '../../state/uiStore'
 import { createLiveTokens, type LiveTokens } from '../players/liveTokens'
 
 /**
@@ -41,6 +45,7 @@ export function startSim(home: TeamTactic, away: TeamTactic, seed: number): void
 export function stopSim(): void {
   simHost.runner = null
   publishStatus(null)
+  publishWhy(null, null, 0)
 }
 
 /** Back to base slots: scrub puts the ball on the centre spot, simulate restarts the match with the current seed. */
@@ -77,6 +82,8 @@ export interface SimStatus {
   readonly tick: number
   /** The running press and how many players it commits right now (M5). */
   readonly press: { readonly side: TeamSide; readonly trigger: PressTrigger; readonly pressers: number } | null
+  /** Home share of the pitch by Voronoi, whole percent; only while that overlay is on (M6). */
+  readonly homeSpace: number | null
 }
 
 let status: SimStatus | null = null
@@ -94,7 +101,11 @@ export function publishStatus(s: Snapshot | null): void {
     lastEvent: s.lastEvent,
     tick: s.tick,
     press: s.press && { side: s.press.side, trigger: s.press.trigger, pressers: s.pressAssignments.length },
+    homeSpace: useUiStore.getState().overlays.voronoi ? Math.round(100 * spaceControl(s.players.map((p) => p.pos)).share.home) : null,
   }
+  const sameSecond = next !== null && status !== null && Math.floor(next.tick * TICK_DT) === Math.floor(status.tick * TICK_DT)
+  // The space share drifts every tick; refresh it with the clock (once a second), but at once when the overlay toggles.
+  const sameSpace = next?.homeSpace === status?.homeSpace || (next?.homeSpace != null && status?.homeSpace != null)
   const same =
     next !== null &&
     status !== null &&
@@ -105,7 +116,8 @@ export function publishStatus(s: Snapshot | null): void {
     next.press?.side === status.press?.side &&
     next.press?.trigger === status.press?.trigger &&
     next.press?.pressers === status.press?.pressers &&
-    Math.floor(next.tick * TICK_DT) === Math.floor(status.tick * TICK_DT)
+    sameSpace &&
+    sameSecond
   if (same || (next === null && status === null)) return
   status = next
   for (const l of listeners) l()
@@ -118,4 +130,49 @@ export function subscribeStatus(listener: () => void): () => void {
 
 export function getStatus(): SimStatus | null {
   return status
+}
+
+// --- The selected player's explanation for the inspector (M6) -------------
+
+export interface WhyStatus {
+  readonly playerId: number
+  readonly tick: number
+  readonly phase: Phase
+  readonly target: PlayerTarget
+}
+
+let why: WhyStatus | null = null
+const whyListeners = new Set<() => void>()
+let lastWhyAt = -Infinity
+/** The inspector list updates at most this often; the pitch arrows are per frame. */
+const WHY_INTERVAL_MS = 250
+
+/**
+ * Publishes the selected player's target and contributions for the inspector
+ * (invariant 4: React never reads per-frame data). Throttled, and skipped when
+ * the target object did not change (targets are re-adopted every 4 ticks).
+ * @param now a render-side clock in ms (the engine never reads clocks)
+ */
+export function publishWhy(s: Snapshot | null, playerId: number | null, now: number): void {
+  const target = s && playerId !== null ? s.targets[playerId] : undefined
+  if (!s || playerId === null || !target) {
+    if (why === null) return
+    why = null
+  } else {
+    const samePlayer = why?.playerId === playerId
+    if (samePlayer && (why?.target === target || now - lastWhyAt < WHY_INTERVAL_MS)) return
+    const side: TeamSide = playerId < s.players.length / 2 ? 'home' : 'away'
+    why = { playerId, tick: s.tick, phase: s.phase[side], target }
+    lastWhyAt = now
+  }
+  for (const l of whyListeners) l()
+}
+
+export function subscribeWhy(listener: () => void): () => void {
+  whyListeners.add(listener)
+  return () => whyListeners.delete(listener)
+}
+
+export function getWhy(): WhyStatus | null {
+  return why
 }

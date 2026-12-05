@@ -60,9 +60,18 @@ const CAMERA_OPTIONS: readonly Option<CameraMode>[] = [
 const OVERLAYS: readonly Option<OverlayId>[] = [
   { value: 'lines', label: 'Lines' },
   { value: 'hull', label: 'Hull' },
+  { value: 'voronoi', label: 'Space' },
   { value: 'passes', label: 'Passes' },
   { value: 'press', label: 'Pressing' },
 ]
+
+const OVERLAY_HINT: Record<OverlayId, string> = {
+  lines: "Defensive and midfield lines of each team",
+  hull: "Convex hull of each team’s outfield players",
+  voronoi: "Space control: the part of the pitch nearest to each player (distance only)",
+  passes: "The carrier’s passing options, coloured by estimated success p",
+  press: "Who presses whom: red on the ball, amber blocking passing lanes",
+}
 
 /** Seed field: edits are committed on Enter or blur, so typing doesn't restart the match per keystroke. */
 function SeedInput() {
@@ -169,7 +178,8 @@ export function PlaybackBar() {
               type="button"
               aria-pressed={overlays[o.value]}
               onClick={() => toggleOverlay(o.value)}
-              className={[buttonClass, overlays[o.value] ? 'border-accent/60 text-ink' : ''].join(' ')}
+              title={OVERLAY_HINT[o.value]}
+              className={[buttonClass, overlays[o.value] ? 'border-accent/70! bg-accent/15! text-ink!' : ''].join(' ')}
             >
               {o.label}
             </button>

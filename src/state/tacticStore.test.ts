@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { getFormation } from '../engine'
+import { getFormation, matchingPreset } from '../engine'
 import { DEFAULT_TEAMS, useTacticStore } from './tacticStore'
 import { useUiStore } from './uiStore'
 
@@ -12,6 +12,15 @@ describe('tacticStore', () => {
     expect(store().teams.away.formationId).toBe('3-5-2')
     expect(store().teams.away.kit).toBe(DEFAULT_TEAMS.away.kit)
     expect(store().teams.home).toBe(DEFAULT_TEAMS.home)
+  })
+
+  it('sets team parameters (clamped) and applies named presets, keeping the kit', () => {
+    store().setParams('home', { blockHeight: 0.9, directness: 2 })
+    expect(store().teams.home.params).toMatchObject({ blockHeight: 0.9, directness: 1 })
+    expect(store().teams.home.kit).toBe(DEFAULT_TEAMS.home.kit)
+    store().applyTeamPreset('away', 'gegenpress')
+    expect(matchingPreset(store().teams.away.params)).toBe('gegenpress')
+    expect(store().teams.home.params.blockHeight).toBe(0.9)
   })
 
   it('stores, clears and resets slot overrides', () => {

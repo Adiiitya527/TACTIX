@@ -1,12 +1,17 @@
-import { Scene } from '../render/Scene'
+import { lazy, Suspense } from 'react'
 import { usePlaybackStore } from '../state/playbackStore'
 import { useUiStore } from '../state/uiStore'
+import { buttonClass } from '../ui/components/styles'
 import { InspectorPanel } from '../ui/inspector/InspectorPanel'
+import { AssumptionsDialog } from '../ui/panels/AssumptionsDialog'
 import { SavedTacticsPanel } from '../ui/panels/SavedTacticsPanel'
 import { TeamPanel } from '../ui/panels/TeamPanel'
 import { PlaybackBar } from '../ui/timeline/PlaybackBar'
 import { SimStatus } from '../ui/timeline/SimStatus'
 import { useGlobalHotkeys } from '../ui/useGlobalHotkeys'
+
+// three.js + R3F are most of the bundle: load them in their own chunk so the panels paint first.
+const Scene = lazy(() => import('../render/Scene').then((m) => ({ default: m.Scene })))
 
 /** Layout shell: left panel | pitch (+ bottom bar) | right inspector. */
 export function App() {
@@ -30,6 +35,9 @@ export function App() {
             TACTI<span className="text-accent">X</span>
           </h1>
           <p className="mt-0.5 text-xs text-faint">Explainable tactics simulator</p>
+          <button type="button" onClick={() => useUiStore.getState().setAssumptionsOpen(true)} className={`${buttonClass} mt-3`}>
+            Model assumptions
+          </button>
         </header>
         <TeamPanel side="home" />
         <TeamPanel side="away" />
@@ -37,7 +45,9 @@ export function App() {
       </aside>
 
       <main className="relative min-h-0 min-w-0">
-        <Scene />
+        <Suspense fallback={<div className="grid h-full place-items-center text-xs text-faint">Loading pitch…</div>}>
+          <Scene />
+        </Suspense>
         <div className="pointer-events-none absolute left-3 top-3 rounded-md border border-line/70 bg-canvas/70 px-2.5 py-1.5 text-[11px] text-muted backdrop-blur-sm">
           {hint}
         </div>
@@ -51,6 +61,7 @@ export function App() {
       <div className="col-start-2">
         <PlaybackBar />
       </div>
+      <AssumptionsDialog />
     </div>
   )
 }

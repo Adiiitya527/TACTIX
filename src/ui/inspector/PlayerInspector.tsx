@@ -8,7 +8,9 @@ import {
   type RoleId,
 } from '../../engine'
 import { useTacticStore } from '../../state/tacticStore'
+import { Slider } from '../components/Slider'
 import { buttonClass, inputClass, legendClass } from '../components/styles'
+import { WhyBreakdown } from './WhyBreakdown'
 
 const OUTFIELD_ROLES = (Object.keys(ROLES) as RoleId[]).filter((r) => r !== 'goalkeeper')
 
@@ -65,6 +67,8 @@ export function PlayerInspector({ playerId }: PlayerInspectorProps) {
         </div>
       </header>
 
+      <WhyBreakdown playerId={playerId} />
+
       <Field label="Name" htmlFor={ids.name}>
         <input
           id={ids.name}
@@ -107,7 +111,7 @@ export function PlayerInspector({ playerId }: PlayerInspectorProps) {
           tone: 'note',
           text: isGoalkeeperSlot
             ? 'Slot 1 is always the goalkeeper.'
-            : 'Role behaviour (positioning modifiers) takes effect from Milestone 3.',
+            : ROLES[player.role].description,
         }}
       >
         <select
@@ -141,7 +145,7 @@ export function PlayerInspector({ playerId }: PlayerInspectorProps) {
           onChange={(passing) => updatePlayer(side, slotIndex, { attributes: { ...player.attributes, passing } })}
         />
         <p className="text-[11px] leading-relaxed text-faint">
-          Stored now. The engine reads pace from Milestone 3 (movement) and passing from Milestone 4.
+          Pace sets top speed and acceleration (movement, chasing, interceptions). Passing sets how firm his passes are and how reliably he picks the best option.
         </p>
       </fieldset>
 
@@ -195,36 +199,6 @@ function Field({ label, htmlFor, message, children }: FieldProps) {
           {message.text}
         </p>
       )}
-    </div>
-  )
-}
-
-interface SliderProps {
-  id: string
-  label: string
-  /** 0–1 in the model; shown as 0–100. */
-  value: number
-  onChange: (value: number) => void
-}
-
-function Slider({ id, label, value, onChange }: SliderProps) {
-  const shown = Math.round(value * 100)
-  return (
-    <div className="grid grid-cols-[64px_1fr_32px] items-center gap-3">
-      <label htmlFor={id} className="text-xs text-muted">
-        {label}
-      </label>
-      <input
-        id={id}
-        type="range"
-        min={0}
-        max={100}
-        step={1}
-        value={shown}
-        onChange={(e) => onChange(Number(e.target.value) / 100)}
-        className="accent-[var(--color-accent)]"
-      />
-      <span className="text-right font-mono text-xs tabular-nums text-ink">{shown}</span>
     </div>
   )
 }

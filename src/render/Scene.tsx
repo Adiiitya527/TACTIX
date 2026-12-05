@@ -1,9 +1,12 @@
+import { Stats } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { useUiStore } from '../state/uiStore'
 import { Ball } from './ball/Ball'
 import { CameraRig } from './cameras/CameraRig'
 import { PassLanes } from './overlays/PassLanes'
 import { PressArrows } from './overlays/PressArrows'
+import { VoronoiOverlay } from './overlays/VoronoiOverlay'
+import { WhyArrows } from './overlays/WhyArrows'
 import { ShapeOverlays } from './overlays/ShapeOverlays'
 import { Pitch } from './pitch/Pitch'
 import { PlayerTokens } from './players/PlayerTokens'
@@ -13,6 +16,9 @@ import { SimDriver } from './sim/SimDriver'
  * The 3D view. No post-processing and no shadow maps (ARCHITECTURE.md §6):
  * blob shadows only, so it stays fast on integrated GPUs.
  */
+// Opt-in FPS / frame-time panel for checking the 60 fps budget on real hardware: add ?perf to the URL.
+const SHOW_PERF = new URLSearchParams(window.location.search).has('perf')
+
 export function Scene() {
   return (
     <Canvas
@@ -30,11 +36,14 @@ export function Scene() {
       <SimDriver />
       <CameraRig />
       <Pitch />
+      <VoronoiOverlay />
       <ShapeOverlays />
       <PassLanes />
       <PressArrows />
+      <WhyArrows />
       <PlayerTokens />
       <Ball />
+      {SHOW_PERF && <Stats showPanel={0} className="tactix-stats" />}
     </Canvas>
   )
 }
